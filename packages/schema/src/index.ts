@@ -100,3 +100,101 @@ export const SAMPLE_FIXTURES: SampleFixture[] = [
       "We need a marketing site and a clean web dashboard for our analytics tool by next month. Need pricing page, user login, and role permissions.",
   },
 ];
+
+export interface QuestionTemplate {
+  question: string;
+  priority: number;
+  optionGuide: string[];
+}
+
+export const QUESTION_TEMPLATES: Record<
+  DecisionCategory,
+  QuestionTemplate
+> = {
+  "Project type and goal": {
+    priority: 1,
+    question: "What are you trying to achieve with this project?",
+    optionGuide: [
+      "Examples: generate leads, sell products, explain a service, or support existing customers.",
+      "You can write a custom goal if none of these describe your project.",
+    ],
+  },
+  "Deliverables and page count": {
+    priority: 2,
+    question: "What pages or deliverables do you need?",
+    optionGuide: [
+      "List the pages, screens, or assets you expect.",
+      "If you are not sure of the page count yet, choose 'Not sure yet'.",
+    ],
+  },
+  "Key features": {
+    priority: 3,
+    question: "What should users be able to do?",
+    optionGuide: [
+      "Examples: browse products, submit a form, book an appointment, log in, or make a payment.",
+      "Only select features you actually need for the first version.",
+    ],
+  },
+  "Content and assets ownership": {
+    priority: 4,
+    question: "Who will provide the logo, photos, text, and other content?",
+    optionGuide: [
+      "You can provide everything, ask the freelancer to help, or split responsibility.",
+      "If content is not ready, say which parts are still pending.",
+    ],
+  },
+  Timeline: {
+    priority: 5,
+    question: "When do you need the project completed?",
+    optionGuide: [
+      "Include day, month, and year if there is a fixed deadline.",
+      "If timing is flexible, state the preferred time range instead.",
+    ],
+  },
+  Budget: {
+    priority: 6,
+    question: "What budget range are you comfortable with?",
+    optionGuide: [
+      "A range helps the freelancer recommend a suitable scope.",
+      "You may choose 'Not sure yet' if you need an estimate first.",
+    ],
+  },
+  "Look and feel": {
+    priority: 7,
+    question: "How should the project look and feel?",
+    optionGuide: [
+      "Share examples, colours, brands, or words that describe the style.",
+      "Words such as 'modern' are useful direction, but examples are clearer.",
+    ],
+  },
+  "Domain, hosting and tech": {
+    priority: 8,
+    question: "Do you already have a domain or hosting?",
+    optionGuide: [
+      "Tell us what you already own and what still needs to be set up.",
+      "If you are unsure, choose 'Not sure yet'.",
+    ],
+  },
+  "Payment setup": {
+    priority: 9,
+    question: "Will the project need online payments?",
+    optionGuide: [
+      "If yes, say which payment methods or provider you prefer.",
+      "If no payments are needed, state that clearly.",
+    ],
+  },
+  "Definition of done": {
+    priority: 10,
+    question: "What must be true for you to consider this project complete?",
+    optionGuide: [
+      "Examples: all pages are live, forms work, products are uploaded, or the team has been trained.",
+      "This helps both sides agree on the handover point.",
+    ],
+  },
+};
+
+export function getQuestionTemplate(
+  category: DecisionCategory,
+): QuestionTemplate {
+  return QUESTION_TEMPLATES[category];
+}
