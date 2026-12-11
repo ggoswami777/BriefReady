@@ -1,0 +1,511 @@
+import { randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
+import {
+  ItemSchema,
+  STANDARD_DECISIONS,
+  type BriefItem,
+  type DecisionCategory,
+} from "@briefready/schema";
+import { query, withTransaction } from "./pool";
+
+export type AuditActor = "system" | "freelancer" | "client";
+
+export class VersionConflictError extends Error {
+  constructor() {
+    super("This item was changed by someone else. Reload and try again.");
+    this.name = "VersionConflictError";
+  }
+}
+
+export interface WorkspaceRecord {
+  id: string;
+  name: string;
+  rawText: string;
+  clientSlug: string;
+  degradedMode: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AuditEventRecord {
+  id: string;
+  workspaceId: string;
+  itemId: string | null;
+  actor: AuditActor;
+  action: string;
+  beforeState: unknown | null;
+  afterState: unknown;
+  createdAt: Date;
+}
+
+export interface WorkspaceWithDetails {
+  workspace: WorkspaceRecord;
+  items: BriefItem[];
+  auditEvents: AuditEventRecord[];
+}
+
+export interface CreateWorkspaceInput {
+  name: string;
+  rawText: string;
+  editTokenHash: string;
+  clientSlug: string;
+  degradedMode?: boolean;
+  items: BriefItem[];
+}
+
+export interface UpdateWorkspaceItemInput {
+  workspaceId: string;
+  itemId: string;
+  bucket: BriefItem["bucket"];
+  value: string | null;
+  expectedVersion: number;
+  actor: AuditActor;
+  provenance: BriefItem["provenance"];
+}
+
+type WorkspaceRow = {
+  id: string;
+  name: string;
+  raw_text: string;
+  client_slug: string;
+  degraded_mode: boolean;
+  created_at: Date;
+  updated_at: Date;
+};
+
+type ItemRow = {
+  id: string;
+  category: DecisionCategory;
+  label: string;
+  bucket: BriefItem["bucket"];
+  value: string | null;
+  quote: string | null;
+  quote_start: number | null;
+  quote_end: number | null;
+  provenance: BriefItem["provenance"];
+  degraded: boolean;
+  version: number;
+};
+
+type AuditEventRow = {
+  id: string;
+  workspace_id: string;
+  item_id: string | null;
+  actor: AuditActor;
+  action: string;
+  before_state: unknown | null;
+  after_state: unknown;
+  created_at: Date;
+};
+
+function toItem(row: ItemRow): BriefItem {
+  return {
+    id: row.id,
+    category: row.category,
+    label: row.label,
+    bucket: row.bucket,
+    value: row.value,
+    quote: row.quote,
+    quoteStart: row.quote_start,
+    quoteEnd: row.quote_end,
+    provenance: row.provenance,
+    degraded: row.degraded,
+    version: row.version,
+  };
+}
+
+function toWorkspace(row: WorkspaceRow): WorkspaceRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    rawText: row.raw_text,
+    clientSlug: row.client_slug,
+    degradedMode: row.degraded_mode,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function toAuditEvent(row: AuditEventRow): AuditEventRecord {
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    itemId: row.item_id,
+    actor: row.actor,
+    action: row.action,
+    beforeState: row.before_state,
+    afterState: row.after_state,
+    createdAt: row.created_at,
+  };
+}
+
+function assertInitialItems(items: BriefItem[]): void {
+  if (items.length !== STANDARD_DECISIONS.length) {
+    throw new Error(
+      `A new workspace needs exactly ${STANDARD_DECISIONS.length} items.`,
+    );
+  }
+
+  const categories = new Set(items.map((item) => item.category));
+
+  for (const category of STANDARD_DECISIONS) {
+    if (!categories.has(category)) {
+      throw new Error(`Missing standard decision: ${category}`);
+    }
+  }
+
+  for (const item of items) {
+    ItemSchema.parse(item);
+  }
+}
+
+async function insertAuditEvent(
+  client: PoolClient,
+  input: {
+    id?: string;
+    workspaceId: string;
+    itemId?: string | null;
+    actor: AuditActor;
+    action: string;
+    beforeState?: unknown | null;
+    afterState: unknown;
+    createdAt?: Date;
+  },
+): Promise<AuditEventRecord> {
+  const result = await client.query<AuditEventRow>(
+    `
+      INSERT INTO audit_events (
+        id,
+        workspace_id,
+        item_id,
+        actor,
+        action,
+        before_state,
+        after_state,
+        created_at
+      )
+      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8)
+      RETURNING
+        id,
+        workspace_id,
+        item_id,
+        actor,
+        action,
+        before_state,
+        after_state,
+        created_at
+    `,
+    [
+      input.id ?? randomUUID(),
+      input.workspaceId,
+      input.itemId ?? null,
+      input.actor,
+      input.action,
+      input.beforeState ? JSON.stringify(input.beforeState) : null,
+      JSON.stringify(input.afterState),
+      input.createdAt ?? new Date(),
+    ],
+  );
+
+  return toAuditEvent(result.rows[0]!);
+}
+
+export async function createWorkspaceWithItems(
+  input: CreateWorkspaceInput,
+): Promise<WorkspaceWithDetails> {
+  assertInitialItems(input.items);
+
+  return withTransaction(async (client) => {
+    const workspaceResult = await client.query<WorkspaceRow>(
+      `
+        INSERT INTO workspaces (
+          name,
+          raw_text,
+          edit_token_hash,
+          client_slug,
+          degraded_mode
+        )
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING
+          id,
+          name,
+          raw_text,
+          client_slug,
+          degraded_mode,
+          created_at,
+          updated_at
+      `,
+      [
+        input.name,
+        input.rawText,
+        input.editTokenHash,
+        input.clientSlug,
+        input.degradedMode ?? false,
+      ],
+    );
+
+    const workspace = toWorkspace(workspaceResult.rows[0]!);
+    const insertedItems: BriefItem[] = [];
+
+    for (const item of input.items) {
+      const itemId =
+        item.id && item.id.trim().length > 0 ? item.id : randomUUID();
+
+      const itemResult = await client.query<ItemRow>(
+        `
+          INSERT INTO workspace_items (
+            id,
+            workspace_id,
+            category,
+            label,
+            bucket,
+            value,
+            quote,
+            quote_start,
+            quote_end,
+            provenance,
+            degraded,
+            version
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          RETURNING
+            id,
+            category,
+            label,
+            bucket,
+            value,
+            quote,
+            quote_start,
+            quote_end,
+            provenance,
+            degraded,
+            version
+        `,
+        [
+          itemId,
+          workspace.id,
+          item.category,
+          item.label,
+          item.bucket,
+          item.value,
+          item.quote,
+          item.quoteStart,
+          item.quoteEnd,
+          item.provenance,
+          item.degraded,
+          item.version,
+        ],
+      );
+
+      insertedItems.push(toItem(itemResult.rows[0]!));
+    }
+
+    const createdAuditEvent = await insertAuditEvent(client, {
+      workspaceId: workspace.id,
+      actor: "system",
+      action: "workspace_created",
+      afterState: {
+        workspace,
+        itemCount: insertedItems.length,
+      },
+    });
+
+    return {
+      workspace,
+      items: insertedItems,
+      auditEvents: [createdAuditEvent],
+    };
+  });
+}
+
+export async function getWorkspaceById(
+  workspaceId: string,
+): Promise<WorkspaceWithDetails | null> {
+  return withTransaction(async (client) => {
+    const workspaceResult = await client.query<WorkspaceRow>(
+      `
+        SELECT
+          id,
+          name,
+          raw_text,
+          client_slug,
+          degraded_mode,
+          created_at,
+          updated_at
+        FROM workspaces
+        WHERE id = $1
+      `,
+      [workspaceId],
+    );
+
+    if (!workspaceResult.rowCount) {
+      return null;
+    }
+
+    const itemsResult = await client.query<ItemRow>(
+      `
+        SELECT
+          id,
+          category,
+          label,
+          bucket,
+          value,
+          quote,
+          quote_start,
+          quote_end,
+          provenance,
+          degraded,
+          version
+        FROM workspace_items
+        WHERE workspace_id = $1
+        ORDER BY array_position($2::text[], category)
+      `,
+      [workspaceId, STANDARD_DECISIONS],
+    );
+
+    const auditResult = await client.query<AuditEventRow>(
+      `
+        SELECT
+          id,
+          workspace_id,
+          item_id,
+          actor,
+          action,
+          before_state,
+          after_state,
+          created_at
+        FROM audit_events
+        WHERE workspace_id = $1
+        ORDER BY created_at DESC
+      `,
+      [workspaceId],
+    );
+
+    return {
+      workspace: toWorkspace(workspaceResult.rows[0]!),
+      items: itemsResult.rows.map(toItem),
+      auditEvents: auditResult.rows.map(toAuditEvent),
+    };
+  });
+}
+
+export async function updateWorkspaceItem(
+  input: UpdateWorkspaceItemInput,
+): Promise<BriefItem> {
+  return withTransaction(async (client) => {
+    const currentResult = await client.query<ItemRow>(
+      `
+        SELECT
+          id,
+          category,
+          label,
+          bucket,
+          value,
+          quote,
+          quote_start,
+          quote_end,
+          provenance,
+          degraded,
+          version
+        FROM workspace_items
+        WHERE id = $1 AND workspace_id = $2
+        FOR UPDATE
+      `,
+      [input.itemId, input.workspaceId],
+    );
+
+    if (!currentResult.rowCount) {
+      throw new Error("Workspace item not found.");
+    }
+
+    const beforeItem = toItem(currentResult.rows[0]!);
+
+    if (beforeItem.version !== input.expectedVersion) {
+      throw new VersionConflictError();
+    }
+
+    const nextItem: BriefItem = {
+      ...beforeItem,
+      bucket: input.bucket,
+      value: input.bucket === "missing" ? null : input.value,
+      quote: null,
+      quoteStart: null,
+      quoteEnd: null,
+      provenance: input.provenance,
+      degraded: false,
+      version: beforeItem.version + 1,
+    };
+
+    ItemSchema.parse(nextItem);
+
+    const updateResult = await client.query<ItemRow>(
+      `
+        UPDATE workspace_items
+        SET
+          bucket = $1,
+          value = $2,
+          quote = $3,
+          quote_start = $4,
+          quote_end = $5,
+          provenance = $6,
+          degraded = $7,
+          version = $8
+        WHERE id = $9 AND workspace_id = $10 AND version = $11
+        RETURNING
+          id,
+          category,
+          label,
+          bucket,
+          value,
+          quote,
+          quote_start,
+          quote_end,
+          provenance,
+          degraded,
+          version
+      `,
+      [
+        nextItem.bucket,
+        nextItem.value,
+        nextItem.quote,
+        nextItem.quoteStart,
+        nextItem.quoteEnd,
+        nextItem.provenance,
+        nextItem.degraded,
+        nextItem.version,
+        input.itemId,
+        input.workspaceId,
+        input.expectedVersion,
+      ],
+    );
+
+    if (!updateResult.rowCount) {
+      throw new VersionConflictError();
+    }
+
+    const updatedItem = toItem(updateResult.rows[0]!);
+
+    await insertAuditEvent(client, {
+      workspaceId: input.workspaceId,
+      itemId: input.itemId,
+      actor: input.actor,
+      action: "item_updated",
+      beforeState: beforeItem,
+      afterState: updatedItem,
+    });
+
+    return updatedItem;
+  });
+}
+
+export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
+  const result = await query(
+    `
+      DELETE FROM workspaces
+      WHERE id = $1
+    `,
+    [workspaceId],
+  );
+
+  return (result.rowCount ?? 0) > 0;
+}
