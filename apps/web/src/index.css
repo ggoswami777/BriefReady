@@ -258,3 +258,71 @@ blockquote {
     grid-column: auto;
   }
 }
+
+.panel-title-row,
+.brief-readonly,
+.brief-editor {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-title-row {
+  justify-content: space-between;
+}
+
+.brief-fields {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.brief-field {
+  padding: 0.75rem;
+  border: 1px solid #dce5df;
+  border-radius: 0.6rem;
+}
+
+.brief-field strong {
+  display: block;
+  margin-bottom: 0.45rem;
+}
+
+.brief-value,
+.brief-unresolved {
+  flex: 1;
+  margin: 0;
+}
+
+.brief-unresolved {
+  padding: 0.4rem;
+  border: 1px dashed #9ca9a1;
+  color: #5f7066;
+}
+
+.brief-editor {
+  flex-wrap: wrap;
+}
+
+.brief-editor input,
+.brief-editor select {
+  min-height: 2.25rem;
+  padding: 0.4rem;
+  border: 1px solid #cbd5d1;
+  border-radius: 0.4rem;
+}
+
+.checklist {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #dce5df;
+}
+
+.checklist ul {
+  padding-left: 1.25rem;
+}
+
+.checklist label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}

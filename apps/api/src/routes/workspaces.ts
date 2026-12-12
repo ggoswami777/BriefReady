@@ -4,6 +4,8 @@ import {
   getWorkspaceById,
   getWorkspaceEditTokenHash,
   replaceWorkspaceSourceTextItems,
+  updateWorkspaceItem,
+  VersionConflictError,
 } from "../db/workspaceRepo";
 import { createConfiguredExtractionClient } from "../llm/groqClient";
 import { analyzeRawText } from "../services/extractor";
@@ -12,6 +14,8 @@ import {
   hashToken,
   tokenMatches,
 } from "../services/tokens";
+import { BucketSchema } from "@briefready/schema";
+
 
 export const workspacesRouter = Router();
 
@@ -125,6 +129,101 @@ workspacesRouter.post("/:id/analyze", async (req, res) => {
     auditEvents: refreshed?.auditEvents ?? [],
     guardrailLog: analysis.guardrailLog,
   });
+});
+
+workspacesRouter.patch("/:id/items/:itemId", async (req, res) => {
+  const workspaceId = req.params.id;
+  const itemId = req.params.itemId;
+  const editToken = readEditToken(req.header("x-edit-token"));
+
+  if (!(await hasValidEditToken(workspaceId, editToken))) {
+    res.status(401).json({
+      error: "Valid x-edit-token is required.",
+    });
+    return;
+  }
+
+  const bucketResult = BucketSchema.safeParse(req.body?.bucket);
+  const expectedVersion = req.body?.expectedVersion;
+  const submittedValue = req.body?.value;
+
+  if (!bucketResult.success) {
+    res.status(400).json({
+      error: "bucket must be confirmed, unclear, or missing.",
+    });
+    return;
+  }
+
+  if (
+    typeof expectedVersion !== "number" ||
+    !Number.isInteger(expectedVersion) ||
+    expectedVersion < 1
+  ) {
+    res.status(400).json({
+      error: "expectedVersion must be a positive integer.",
+    });
+    return;
+  }
+
+  if (
+    submittedValue !== null &&
+    submittedValue !== undefined &&
+    typeof submittedValue !== "string"
+  ) {
+    res.status(400).json({
+      error: "value must be a string or null.",
+    });
+    return;
+  }
+
+  const value =
+    bucketResult.data === "confirmed"
+      ? typeof submittedValue === "string"
+        ? submittedValue.trim()
+        : ""
+      : null;
+
+  if (bucketResult.data === "confirmed" && !value) {
+    res.status(400).json({
+      error: "Confirmed items require a non-empty value.",
+    });
+    return;
+  }
+
+  try {
+    const item = await updateWorkspaceItem({
+      workspaceId,
+      itemId,
+      bucket: bucketResult.data,
+      value,
+      expectedVersion,
+      actor: "freelancer",
+      provenance: "freelancer",
+    });
+
+    res.json({ item });
+  } catch (error) {
+    if (error instanceof VersionConflictError) {
+      res.status(409).json({
+        error: error.message,
+      });
+      return;
+    }
+
+    if (
+      error instanceof Error &&
+      error.message === "Workspace item not found."
+    ) {
+      res.status(404).json({
+        error: error.message,
+      });
+      return;
+    }
+
+    res.status(500).json({
+      error: "Could not update workspace item.",
+    });
+  }
 });
 
 workspacesRouter.get("/:id", async (req, res) => {
