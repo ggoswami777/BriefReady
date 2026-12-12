@@ -1,12 +1,16 @@
-import { raw, Router } from "express";
+import { Router } from "express";
 import {
   createWorkspaceWithItems,
   getWorkspaceById,
   getWorkspaceEditTokenHash,
 } from "../db/workspaceRepo";
+import { createConfiguredExtractionClient } from "../llm/groqClient";
 import { analyzeRawText } from "../services/extractor";
-import { createOpaqueToken, hashToken, tokenMatches } from "../services/tokens";
-import { error } from "node:console";
+import {
+  createOpaqueToken,
+  hashToken,
+  tokenMatches,
+} from "../services/tokens";
 
 export const workspacesRouter = Router();
 
@@ -16,6 +20,7 @@ function readEditToken(
   if (typeof headerValue !== "string" || headerValue.trim().length === 0) {
     return null;
   }
+
   return headerValue;
 }
 
@@ -52,7 +57,8 @@ workspacesRouter.post("/", async (req, res) => {
     return;
   }
 
-  const analysis = await analyzeRawText(rawText);
+  const extractionClient = createConfiguredExtractionClient();
+  const analysis = await analyzeRawText(rawText, extractionClient);
   const editToken = createOpaqueToken();
   const clientSlug = createOpaqueToken();
 
@@ -75,22 +81,25 @@ workspacesRouter.post("/", async (req, res) => {
   });
 });
 
+workspacesRouter.get("/:id", async (req, res) => {
+  const workspaceId = req.params.id;
+  const editToken = readEditToken(req.header("x-edit-token"));
 
-workspacesRouter.get("/:id",async(req,res)=>{
-    const workspaceId=req.params.id;
-    const editToken=readEditToken(req.header("x-edit-token"));
+  if (!(await hasValidEditToken(workspaceId, editToken))) {
+    res.status(401).json({
+      error: "Valid x-edit-token is required.",
+    });
+    return;
+  }
 
-    if(!(await hasValidEditToken(workspaceId,editToken))){
-        res.status(401).json({error:"Valid x-edit-token is required"});
-        return;
-    }
+  const workspace = await getWorkspaceById(workspaceId);
 
-    const workspace=await getWorkspaceById(workspaceId);
+  if (!workspace) {
+    res.status(404).json({
+      error: "Workspace not found.",
+    });
+    return;
+  }
 
-    if(!workspace){
-        res.status(404).json({error:"Workspace not found."});
-        return;
-    }
-
-    res.json(workspace);
-})
+  res.json(workspace);
+});

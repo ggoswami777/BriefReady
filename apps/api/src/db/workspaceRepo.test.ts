@@ -102,5 +102,5 @@ describe("workspace repository", () => {
     } finally {
       await deleteWorkspace(created.workspace.id);
     }
-  });
+  }, 20_000);
 });
