@@ -9,7 +9,8 @@
     "check-types": "tsc --noEmit",
     "test": "vitest run",
     "migrate": "tsx src/db/migrate.ts",
-    "llm:samples": "tsx src/llm/runSamplesCli.ts"
+    "llm:samples": "tsx src/llm/runSamplesCli.ts",
+    "eval:golden": "tsx src/eval/runGoldenSet.ts"
   },
   "keywords": [],
   "author": "",
