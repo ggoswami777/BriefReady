@@ -183,8 +183,10 @@ async function evaluateCaseWithRetry(
       return await evaluateCase(goldenCase, client);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      const isRateLimit = message.includes("Rate limit reached");
-      if (!isRateLimit || attempt === maxAttempts) {
+      const isRetryable =
+        message.includes("Rate limit reached") ||
+        message.includes("timed out");
+      if (!isRetryable || attempt === maxAttempts) {
         throw error;
       }
 
