@@ -2,6 +2,7 @@ import {
   SAMPLE_FIXTURES,
   STANDARD_DECISIONS,
   type BriefItem,
+  type Bucket,
   type DecisionCategory,
   type SampleFixture,
 } from "@briefready/schema";
@@ -55,6 +56,22 @@ export type CreateWorkspaceResponse = WorkspaceDetails & {
 export type AnalysisResponse = WorkspaceDetails & {
   guardrailLog: GuardrailLog;
 };
+
+export type UpdateWorkspaceItemInput = {
+  workspaceId: string;
+  itemId: string;
+  editToken: string;
+  bucket: Bucket;
+  value: string | null;
+  expectedVersion: number;
+};
+
+export class WorkspaceItemConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WorkspaceItemConflictError";
+  }
+}
 
 const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api";
@@ -370,4 +387,101 @@ export async function runWorkspaceAnalysis(
   }
 
   return (await response.json()) as AnalysisResponse;
+}
+
+export async function updateWorkspaceItem(
+  input: UpdateWorkspaceItemInput,
+): Promise<BriefItem> {
+  if (useMockApi) {
+    const workspaces = readMockWorkspaces();
+    const workspaceIndex = workspaces.findIndex(
+      (entry) =>
+        entry.workspace.id === input.workspaceId &&
+        entry.editToken === input.editToken,
+    );
+
+    if (workspaceIndex === -1) {
+      throw new Error("Mock workspace is unavailable in this browser session.");
+    }
+
+    const workspace = workspaces[workspaceIndex]!;
+    const itemIndex = workspace.items.findIndex(
+      (item) => item.id === input.itemId,
+    );
+
+    if (itemIndex === -1) {
+      throw new Error("Workspace item not found.");
+    }
+
+    const currentItem = workspace.items[itemIndex]!;
+
+    if (currentItem.version !== input.expectedVersion) {
+      throw new WorkspaceItemConflictError(
+        "This item was changed by someone else. Reload and try again.",
+      );
+    }
+
+    const normalizedValue =
+      input.bucket === "confirmed" ? input.value?.trim() ?? "" : null;
+
+    if (input.bucket === "confirmed" && !normalizedValue) {
+      throw new Error("Confirmed items require a non-empty value.");
+    }
+
+    const updatedItem: BriefItem = {
+      ...currentItem,
+      bucket: input.bucket,
+      value: normalizedValue,
+      quote: null,
+      quoteStart: null,
+      quoteEnd: null,
+      provenance: "freelancer",
+      degraded: false,
+      version: currentItem.version + 1,
+    };
+
+    const updatedWorkspaces = [...workspaces];
+    updatedWorkspaces[workspaceIndex] = {
+      ...workspace,
+      workspace: {
+        ...workspace.workspace,
+        updatedAt: new Date().toISOString(),
+      },
+      items: workspace.items.map((item) =>
+        item.id === input.itemId ? updatedItem : item,
+      ),
+    };
+
+    writeMockWorkspaces(updatedWorkspaces);
+
+    return updatedItem;
+  }
+
+  const response = await fetch(
+    `${apiBaseUrl}/workspaces/${input.workspaceId}/items/${input.itemId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-edit-token": input.editToken,
+      },
+      body: JSON.stringify({
+        bucket: input.bucket,
+        value: input.value,
+        expectedVersion: input.expectedVersion,
+      }),
+    },
+  );
+
+  if (response.status === 409) {
+    throw new WorkspaceItemConflictError(await parseError(response));
+  }
+
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+
+  const body = (await response.json()) as { item: BriefItem };
+
+  return body.item;
 }

@@ -20,6 +20,12 @@ import {
   readWorkspaceIndex,
   rememberWorkspace,
 } from "./lib/workspaceIndex";
+import type { BriefItem, Bucket } from "@briefready/schema";
+import { BriefPanel } from "./components/BriefPanel";
+import {
+  WorkspaceItemConflictError,
+  updateWorkspaceItem,
+} from "./lib/apiClient";
 
 type AuditFilter = "all" | "confirmed" | "unclear" | "missing";
 
@@ -160,6 +166,8 @@ function WorkspacePage() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<AuditFilter>("all");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [conflictMessage, setConflictMessage] = useState<string | null>(null);
 
   const editToken = id ? getWorkspaceToken(id) : null;
 
@@ -195,6 +203,60 @@ function WorkspacePage() {
     }
   }
 
+  async function saveBriefItem(
+    item: BriefItem,
+    bucket: Bucket,
+    value: string | null,
+  ) {
+    if (!id || !editToken) {
+      setError("A valid private edit token is required.");
+      return;
+    }
+
+    setSavingItemId(item.id);
+    setConflictMessage(null);
+    setError(null);
+
+    try {
+      const updatedItem = await updateWorkspaceItem({
+        workspaceId: id,
+        itemId: item.id,
+        editToken,
+        bucket,
+        value,
+        expectedVersion: item.version,
+      });
+
+      setDetails((current) => {
+        if (!current) {
+          return current;
+        }
+
+        return {
+          ...current,
+          items: current.items.map((candidate) =>
+            candidate.id === updatedItem.id ? updatedItem : candidate,
+          ),
+        };
+      });
+    } catch (caughtError) {
+      if (caughtError instanceof WorkspaceItemConflictError) {
+        setConflictMessage(
+          "This item changed elsewhere. Reload the workspace before editing it again.",
+        );
+        return;
+      }
+
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Could not save the item.",
+      );
+    } finally {
+      setSavingItemId(null);
+    }
+  }
+
   useEffect(() => {
     void loadWorkspace();
   }, [id]);
@@ -218,9 +280,7 @@ function WorkspacePage() {
       });
     } catch (caughtError) {
       setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Analysis failed.",
+        caughtError instanceof Error ? caughtError.message : "Analysis failed.",
       );
     } finally {
       setAnalyzing(false);
@@ -272,12 +332,7 @@ function WorkspacePage() {
     const spans = details.items
       .map((item) => ({
         item,
-        span: getSpan(
-          rawText,
-          item.quote,
-          item.quoteStart,
-          item.quoteEnd,
-        ),
+        span: getSpan(rawText, item.quote, item.quoteStart, item.quoteEnd),
       }))
       .filter(
         (
@@ -344,6 +399,15 @@ function WorkspacePage() {
           </section>
         ) : null}
 
+        {conflictMessage ? (
+          <section className="state state-error">
+            <p>{conflictMessage}</p>
+            <button type="button" onClick={() => void loadWorkspace()}>
+              Reload workspace
+            </button>
+          </section>
+        ) : null}
+
         {details ? (
           <>
             <header className="workspace-title">
@@ -352,14 +416,19 @@ function WorkspacePage() {
                 <h1>{details.workspace.name}</h1>
               </div>
 
-              <button type="button" disabled={analyzing} onClick={() => void analyze()}>
+              <button
+                type="button"
+                disabled={analyzing}
+                onClick={() => void analyze()}
+              >
                 {analyzing ? "Analyzing" : "Run Analysis"}
               </button>
             </header>
 
             {details.workspace.degradedMode ? (
               <p className="state state-degraded">
-                AI analysis is degraded. Unresolved decisions remain To be confirmed.
+                AI analysis is degraded. Unresolved decisions remain To be
+                confirmed.
               </p>
             ) : null}
 
@@ -434,10 +503,11 @@ function WorkspacePage() {
                 </div>
               </section>
 
-              <section className="panel placeholder-panel">
-                <h2>Brief & Checklist</h2>
-                <p>P5 adds editable brief fields and checklist persistence.</p>
-              </section>
+              <BriefPanel
+                items={details.items}
+                savingItemId={savingItemId}
+                onSave={saveBriefItem}
+              />
 
               <section className="panel placeholder-panel">
                 <h2>Questions</h2>
@@ -458,7 +528,8 @@ function ClarifyPage() {
       <main className="page">
         <h1>Client clarification</h1>
         <p className="state state-empty">
-          Client questions are added in P9. This route intentionally has no workspace switcher.
+          Client questions are added in P9. This route intentionally has no
+          workspace switcher.
         </p>
       </main>
     </>

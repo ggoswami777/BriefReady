@@ -424,10 +424,17 @@ export async function updateWorkspaceItem(
       throw new VersionConflictError();
     }
 
+    const normalizedValue =
+      input.bucket === "confirmed" ? (input.value?.trim() ?? "") : null;
+
+    if (input.bucket === "confirmed" && !normalizedValue) {
+      throw new Error("Confirmed items require a non-empty value.");
+    }
+
     const nextItem: BriefItem = {
       ...beforeItem,
       bucket: input.bucket,
-      value: input.bucket === "missing" ? null : input.value,
+      value: normalizedValue,
       quote: null,
       quoteStart: null,
       quoteEnd: null,
