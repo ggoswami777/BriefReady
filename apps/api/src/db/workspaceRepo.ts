@@ -509,3 +509,18 @@ export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
 
   return (result.rowCount ?? 0) > 0;
 }
+
+export async function getWorkspaceEditTokenHash(
+  workspaceId: string,
+): Promise<string | null> {
+  const result = await query<{ edit_token_hash: string }>(
+    `
+      SELECT edit_token_hash
+      FROM workspaces
+      WHERE id = $1
+    `,
+    [workspaceId],
+  );
+
+  return result.rows[0]?.edit_token_hash ?? null;
+}
