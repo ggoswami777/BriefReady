@@ -3,6 +3,7 @@ import {
   createWorkspaceWithItems,
   getWorkspaceById,
   getWorkspaceEditTokenHash,
+  replaceWorkspaceSourceTextItems,
 } from "../db/workspaceRepo";
 import { createConfiguredExtractionClient } from "../llm/groqClient";
 import { analyzeRawText } from "../services/extractor";
@@ -34,11 +35,7 @@ async function hasValidEditToken(
 
   const storedHash = await getWorkspaceEditTokenHash(workspaceId);
 
-  if (!storedHash) {
-    return false;
-  }
-
-  return tokenMatches(suppliedToken, storedHash);
+  return storedHash ? tokenMatches(suppliedToken, storedHash) : false;
 }
 
 workspacesRouter.post("/", async (req, res) => {
@@ -46,7 +43,7 @@ workspacesRouter.post("/", async (req, res) => {
     typeof req.body?.rawText === "string" ? req.body.rawText.trim() : "";
 
   const name =
-    typeof req.body?.name === "string" && req.body.name.trim().length > 0
+    typeof req.body?.name === "string" && req.body.name.trim()
       ? req.body.name.trim()
       : "Untitled workspace";
 
@@ -57,8 +54,11 @@ workspacesRouter.post("/", async (req, res) => {
     return;
   }
 
-  const extractionClient = createConfiguredExtractionClient();
-  const analysis = await analyzeRawText(rawText, extractionClient);
+  const analysis = await analyzeRawText(
+    rawText,
+    createConfiguredExtractionClient(),
+  );
+
   const editToken = createOpaqueToken();
   const clientSlug = createOpaqueToken();
 
@@ -72,11 +72,57 @@ workspacesRouter.post("/", async (req, res) => {
   });
 
   res.status(201).json({
-    workspace: created.workspace,
-    items: created.items,
-    auditEvents: created.auditEvents,
+    ...created,
     editToken,
     clientSlug,
+    guardrailLog: analysis.guardrailLog,
+  });
+});
+
+workspacesRouter.post("/:id/analyze", async (req, res) => {
+  const workspaceId = req.params.id;
+  const editToken = readEditToken(req.header("x-edit-token"));
+
+  if (!(await hasValidEditToken(workspaceId, editToken))) {
+    res.status(401).json({
+      error: "Valid x-edit-token is required.",
+    });
+    return;
+  }
+
+  const existing = await getWorkspaceById(workspaceId);
+
+  if (!existing) {
+    res.status(404).json({
+      error: "Workspace not found.",
+    });
+    return;
+  }
+
+  const analysis = await analyzeRawText(
+    existing.workspace.rawText,
+    createConfiguredExtractionClient(),
+  );
+
+  const updated = await replaceWorkspaceSourceTextItems(
+    workspaceId,
+    analysis.items,
+    analysis.degradedMode,
+  );
+
+  if (!updated) {
+    res.status(404).json({
+      error: "Workspace not found.",
+    });
+    return;
+  }
+
+  const refreshed = await getWorkspaceById(workspaceId);
+
+  res.json({
+    workspace: refreshed?.workspace ?? updated.workspace,
+    items: refreshed?.items ?? updated.items,
+    auditEvents: refreshed?.auditEvents ?? [],
     guardrailLog: analysis.guardrailLog,
   });
 });

@@ -1,6 +1,8 @@
 import {
   SAMPLE_FIXTURES,
+  STANDARD_DECISIONS,
   type BriefItem,
+  type DecisionCategory,
   type SampleFixture,
 } from "@briefready/schema";
 
@@ -25,6 +27,14 @@ export type AuditEvent = {
   createdAt: string;
 };
 
+export type GuardrailLog = {
+  attempts: number;
+  quotesRejected: number;
+  itemsRepaired: number;
+  itemsDegraded: number;
+  status: "success" | "degraded" | "failed";
+};
+
 export type WorkspaceDetails = {
   workspace: Workspace;
   items: BriefItem[];
@@ -39,20 +49,17 @@ export type CreateWorkspaceInput = {
 export type CreateWorkspaceResponse = WorkspaceDetails & {
   editToken: string;
   clientSlug: string;
-  guardrailLog?: {
-    attempts: number;
-    quotesRejected: number;
-    itemsRepaired: number;
-    itemsDegraded: number;
-    status: "success" | "degraded" | "failed";
-  };
+  guardrailLog?: GuardrailLog;
+};
+
+export type AnalysisResponse = WorkspaceDetails & {
+  guardrailLog: GuardrailLog;
 };
 
 const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api";
 
 const useMockApi = import.meta.env.VITE_USE_MOCK_API !== "false";
-
 const mockStorageKey = "briefready:mock-workspaces";
 
 function createId(): string {
@@ -63,13 +70,7 @@ function readMockWorkspaces(): CreateWorkspaceResponse[] {
   try {
     const raw = window.sessionStorage.getItem(mockStorageKey);
 
-    if (!raw) {
-      return [];
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-
-    return Array.isArray(parsed) ? (parsed as CreateWorkspaceResponse[]) : [];
+    return raw ? (JSON.parse(raw) as CreateWorkspaceResponse[]) : [];
   } catch {
     return [];
   }
@@ -81,6 +82,115 @@ function writeMockWorkspaces(workspaces: CreateWorkspaceResponse[]): void {
   } catch {
     return;
   }
+}
+
+function createMissingItem(category: DecisionCategory): BriefItem {
+  return {
+    id: createId(),
+    category,
+    label: category,
+    bucket: "missing",
+    value: null,
+    quote: null,
+    quoteStart: null,
+    quoteEnd: null,
+    provenance: "source_text",
+    degraded: false,
+    version: 1,
+  };
+}
+
+function createItem(
+  rawText: string,
+  category: DecisionCategory,
+  bucket: BriefItem["bucket"],
+  value: string | null,
+  quote: string | null,
+): BriefItem {
+  const quoteStart = quote ? rawText.indexOf(quote) : -1;
+
+  return {
+    ...createMissingItem(category),
+    bucket,
+    value,
+    quote,
+    quoteStart: quoteStart >= 0 ? quoteStart : null,
+    quoteEnd: quoteStart >= 0 && quote ? quoteStart + quote.length : null,
+  };
+}
+
+function createMockItems(rawText: string): BriefItem[] {
+  const byCategory = new Map<DecisionCategory, BriefItem>();
+
+  const register = (
+    category: DecisionCategory,
+    bucket: BriefItem["bucket"],
+    value: string | null,
+    quote: string | null,
+  ) => {
+    byCategory.set(category, createItem(rawText, category, bucket, value, quote));
+  };
+
+  if (rawText.includes("e-commerce website")) {
+    register(
+      "Project type and goal",
+      "confirmed",
+      "E-commerce website",
+      "e-commerce website",
+    );
+  }
+
+  if (rawText.includes("around 5-10 pages")) {
+    register(
+      "Deliverables and page count",
+      "unclear",
+      null,
+      "around 5-10 pages",
+    );
+  }
+
+  if (rawText.includes("browse shoes, view sizes, add to cart, and checkout")) {
+    register(
+      "Key features",
+      "confirmed",
+      "Browse shoes, view sizes, add to cart, and checkout",
+      "browse shoes, view sizes, add to cart, and checkout",
+    );
+  }
+
+  if (rawText.includes("not sure yet who will provide")) {
+    register(
+      "Content and assets ownership",
+      "unclear",
+      null,
+      "not sure yet who will provide the product photos and descriptions",
+    );
+  }
+
+  if (rawText.includes("by the 15 tareekh")) {
+    register("Timeline", "unclear", null, "by the 15 tareekh");
+  }
+
+  if (rawText.includes("Budget is not decided")) {
+    register("Budget", "unclear", null, "Budget is not decided");
+  }
+
+  if (rawText.includes("modern")) {
+    register("Look and feel", "unclear", null, "modern");
+  }
+
+  if (rawText.includes("figure out the domain and hosting")) {
+    register(
+      "Domain, hosting and tech",
+      "unclear",
+      null,
+      "figure out the domain and hosting",
+    );
+  }
+
+  return STANDARD_DECISIONS.map(
+    (category) => byCategory.get(category) ?? createMissingItem(category),
+  );
 }
 
 function createMockWorkspace(
@@ -102,40 +212,26 @@ function createMockWorkspace(
       updatedAt: now,
     },
     items: [],
-    auditEvents: [
-      {
-        id: createId(),
-        workspaceId,
-        itemId: null,
-        actor: "system",
-        action: "workspace_created",
-        beforeState: null,
-        afterState: {
-          mode: "mock",
-        },
-        createdAt: now,
-      },
-    ],
+    auditEvents: [],
     editToken,
     clientSlug,
   };
 
   writeMockWorkspaces([response, ...readMockWorkspaces()]);
-
   return response;
 }
 
 async function parseError(response: Response): Promise<string> {
   try {
-    const data: unknown = await response.json();
+    const body: unknown = await response.json();
 
     if (
-      data &&
-      typeof data === "object" &&
-      "error" in data &&
-      typeof data.error === "string"
+      body &&
+      typeof body === "object" &&
+      "error" in body &&
+      typeof body.error === "string"
     ) {
-      return data.error;
+      return body.error;
     }
   } catch {
     return `Request failed with status ${response.status}.`;
@@ -161,9 +257,7 @@ export async function createWorkspace(
 
   const response = await fetch(`${apiBaseUrl}/workspaces`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
 
@@ -179,25 +273,20 @@ export async function getWorkspace(
   editToken: string,
 ): Promise<WorkspaceDetails> {
   if (useMockApi) {
-    const mockWorkspace = readMockWorkspaces().find(
-      (item) => item.workspace.id === workspaceId,
+    const workspace = readMockWorkspaces().find(
+      (item) =>
+        item.workspace.id === workspaceId && item.editToken === editToken,
     );
 
-    if (!mockWorkspace || mockWorkspace.editToken !== editToken) {
+    if (!workspace) {
       throw new Error("Mock workspace is unavailable in this browser session.");
     }
 
-    return {
-      workspace: mockWorkspace.workspace,
-      items: mockWorkspace.items,
-      auditEvents: mockWorkspace.auditEvents,
-    };
+    return workspace;
   }
 
   const response = await fetch(`${apiBaseUrl}/workspaces/${workspaceId}`, {
-    headers: {
-      "x-edit-token": editToken,
-    },
+    headers: { "x-edit-token": editToken },
   });
 
   if (!response.ok) {
@@ -205,4 +294,80 @@ export async function getWorkspace(
   }
 
   return (await response.json()) as WorkspaceDetails;
+}
+
+export async function runWorkspaceAnalysis(
+  workspaceId: string,
+  editToken: string,
+): Promise<AnalysisResponse> {
+  if (useMockApi) {
+    const workspaces = readMockWorkspaces();
+    const index = workspaces.findIndex(
+      (item) =>
+        item.workspace.id === workspaceId && item.editToken === editToken,
+    );
+
+    if (index === -1) {
+      throw new Error("Mock workspace is unavailable in this browser session.");
+    }
+
+    const existing = workspaces[index]!;
+    const now = new Date().toISOString();
+
+    const guardrailLog: GuardrailLog = {
+      attempts: 1,
+      quotesRejected: 0,
+      itemsRepaired: 0,
+      itemsDegraded: 0,
+      status: "success",
+    };
+
+    const updated: CreateWorkspaceResponse = {
+      ...existing,
+      workspace: {
+        ...existing.workspace,
+        degradedMode: false,
+        updatedAt: now,
+      },
+      items: createMockItems(existing.workspace.rawText),
+      auditEvents: [
+        {
+          id: createId(),
+          workspaceId,
+          itemId: null,
+          actor: "system",
+          action: "workspace_reanalyzed",
+          beforeState: null,
+          afterState: { mode: "mock" },
+          createdAt: now,
+        },
+        ...existing.auditEvents,
+      ],
+      guardrailLog,
+    };
+
+    workspaces[index] = updated;
+    writeMockWorkspaces(workspaces);
+
+    return {
+      workspace: updated.workspace,
+      items: updated.items,
+      auditEvents: updated.auditEvents,
+      guardrailLog,
+    };
+  }
+
+  const response = await fetch(
+    `${apiBaseUrl}/workspaces/${workspaceId}/analyze`,
+    {
+      method: "POST",
+      headers: { "x-edit-token": editToken },
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+
+  return (await response.json()) as AnalysisResponse;
 }

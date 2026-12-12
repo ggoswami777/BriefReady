@@ -524,3 +524,111 @@ export async function getWorkspaceEditTokenHash(
 
   return result.rows[0]?.edit_token_hash ?? null;
 }
+
+export async function replaceWorkspaceSourceTextItems(
+  workspaceId: string,
+  items: BriefItem[],
+  degradedMode: boolean,
+): Promise<WorkspaceWithDetails | null> {
+  assertInitialItems(items);
+
+  return withTransaction(async (client) => {
+    const workspaceResult = await client.query<WorkspaceRow>(
+      `
+        UPDATE workspaces
+        SET degraded_mode = $2
+        WHERE id = $1
+        RETURNING
+          id,
+          name,
+          raw_text,
+          client_slug,
+          degraded_mode,
+          created_at,
+          updated_at
+      `,
+      [workspaceId, degradedMode],
+    );
+
+    if (!workspaceResult.rowCount) {
+      return null;
+    }
+
+    await client.query(
+      `
+        DELETE FROM workspace_items
+        WHERE workspace_id = $1
+          AND provenance = 'source_text'
+      `,
+      [workspaceId],
+    );
+
+    const insertedItems: BriefItem[] = [];
+
+    for (const item of items) {
+      const result = await client.query<ItemRow>(
+        `
+          INSERT INTO workspace_items (
+            id,
+            workspace_id,
+            category,
+            label,
+            bucket,
+            value,
+            quote,
+            quote_start,
+            quote_end,
+            provenance,
+            degraded,
+            version
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          RETURNING
+            id,
+            category,
+            label,
+            bucket,
+            value,
+            quote,
+            quote_start,
+            quote_end,
+            provenance,
+            degraded,
+            version
+        `,
+        [
+          item.id,
+          workspaceId,
+          item.category,
+          item.label,
+          item.bucket,
+          item.value,
+          item.quote,
+          item.quoteStart,
+          item.quoteEnd,
+          item.provenance,
+          item.degraded,
+          item.version,
+        ],
+      );
+
+      insertedItems.push(toItem(result.rows[0]!));
+    }
+
+    await insertAuditEvent(client, {
+      workspaceId,
+      actor: "system",
+      action: "workspace_reanalyzed",
+      afterState: {
+        itemCount: insertedItems.length,
+        degradedMode,
+      },
+    });
+
+    return {
+      workspace: toWorkspace(workspaceResult.rows[0]!),
+      items: insertedItems,
+      auditEvents: [],
+    };
+  });
+}
