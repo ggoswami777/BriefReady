@@ -5,11 +5,6 @@ import {
   type DecisionCategory,
 } from "@briefready/schema";
 import {
-  LLM_EXTRACTION_JSON_SCHEMA,
-  LlmExtractionResponseSchema,
-  type LlmCandidateItem,
-} from "./promptV1";
-import {
   LLMConfigurationError,
   LLMResponseError,
   LLMValidationError,
@@ -18,9 +13,12 @@ import {
   type ValidationIssue,
 } from "./client";
 import {
-  buildExtractionUserPrompt,
-  EXTRACTION_SYSTEM_PROMPT_V1,
-} from "./promptV1";
+  LLM_EXTRACTION_JSON_SCHEMA,
+  LlmExtractionResponseSchema,
+  type LlmCandidateItem,
+  buildExtractionUserPromptV2,
+  EXTRACTION_SYSTEM_PROMPT_V2,
+} from "./promptV2";
 
 const DEFAULT_MODEL = "openai/gpt-oss-20b";
 const DEFAULT_BASE_URL =
@@ -138,11 +136,11 @@ export class GroqExtractionClient implements LLMClient {
         messages: [
           {
             role: "system",
-            content: EXTRACTION_SYSTEM_PROMPT_V1,
+            content: EXTRACTION_SYSTEM_PROMPT_V2,
           },
           {
             role: "user",
-            content: buildExtractionUserPrompt(
+            content: buildExtractionUserPromptV2(
               request.rawText,
               request.repair,
             ),

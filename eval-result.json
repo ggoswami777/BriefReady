@@ -1,0 +1,1015 @@
+﻿
+> api@1.0.0 eval:golden
+> tsx src/eval/runGoldenSet.ts
+
+{
+  "goldenSetVersion": 1,
+  "casesAttempted": 8,
+  "casesCompleted": 8,
+  "casesFailed": 0,
+  "metrics": {
+    "bucketMatchRatePercent": 90,
+    "missingRecallPercent": 90.91,
+    "ungroundedQuoteRateBeforeRepairPercent": 0,
+    "ungroundedQuoteRateAfterRepairPercent": 0,
+    "quotesCheckedBeforeRepair": 49,
+    "quotesRejectedBeforeRepair": 0,
+    "quotesCheckedAfterRepair": 49,
+    "quotesRejectedAfterRepair": 0
+  },
+  "results": [
+    {
+      "id": "shoe-store",
+      "language": "English",
+      "kind": "standard",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 8,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "e-commerce website for shoe brand",
+          "actualValue": "e-commerce website for my shoe brand",
+          "expectedQuote": "e-commerce website for my shoe brand",
+          "actualQuote": "Hi, I need an e-commerce website for my shoe brand.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "around 5-10 pages",
+          "actualQuote": "with around 5-10 pages",
+          "bucketMatch": true
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "browse shoes, view sizes, add to cart, and checkout",
+          "actualValue": "browse shoes, view sizes, add to cart, checkout",
+          "expectedQuote": "browse shoes, view sizes, add to cart, and checkout",
+          "actualQuote": "let customers browse shoes, view sizes, add to cart, and checkout",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "not sure yet who will provide the product photos and descriptions",
+          "actualQuote": "I am not sure yet who will provide the product photos and descriptions",
+          "bucketMatch": true
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "by the 15 tareekh",
+          "actualQuote": "by the 15 tareekh",
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Budget is not decided",
+          "actualQuote": "Budget is not decided",
+          "bucketMatch": true
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "modern",
+          "actualQuote": "It should feel modern",
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "figure out the domain and hosting",
+          "actualQuote": "We also need to figure out the domain and hosting",
+          "bucketMatch": true
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 10,
+        "categoryCount": 10,
+        "expectedMissing": 2,
+        "recoveredMissing": 2,
+        "finalQuoteChecks": 8,
+        "rejectedFinalQuotes": 0
+      }
+    },
+    {
+      "id": "dental-clinic",
+      "language": "English",
+      "kind": "standard",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 10,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "website for a dental clinic",
+          "actualValue": "website",
+          "expectedQuote": "I run a dental clinic",
+          "actualQuote": "I need a five-page website",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "five-page website",
+          "actualValue": "5",
+          "expectedQuote": "five-page website",
+          "actualQuote": "five-page website",
+          "bucketMatch": true
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "appointment booking and WhatsApp button",
+          "actualValue": "appointment booking, WhatsApp button",
+          "expectedQuote": "appointment booking and a WhatsApp button",
+          "actualQuote": "appointment booking and a WhatsApp button",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "Client provides logo, doctor photos, and text",
+          "actualValue": "client provides logo, doctor photos, text",
+          "expectedQuote": "We will provide logo, doctor photos, and text",
+          "actualQuote": "We will provide logo, doctor photos, and text",
+          "bucketMatch": true
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "30 June 2027",
+          "actualValue": "30 June 2027",
+          "expectedQuote": "by 30 June 2027",
+          "actualQuote": "Please launch by 30 June 2027",
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "INR 35,000",
+          "actualValue": "INR 35,000",
+          "expectedQuote": "budget is INR 35,000",
+          "actualQuote": "My budget is INR 35,000",
+          "bucketMatch": true
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "calm and trustworthy",
+          "actualValue": "calm and trustworthy",
+          "expectedQuote": "calm and trustworthy look",
+          "actualQuote": "I want a calm and trustworthy look",
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "unclear",
+          "actualBucket": "confirmed",
+          "expectedValue": null,
+          "actualValue": "domain brightdental.in, hosting needed",
+          "expectedQuote": "already own brightdental.in but need hosting",
+          "actualQuote": "I already own brightdental.in but need hosting",
+          "bucketMatch": false
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "No online payment",
+          "actualValue": "none",
+          "expectedQuote": "No online payment is needed",
+          "actualQuote": "No online payment is needed",
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "Website live and appointment requests reach email",
+          "actualValue": "website live and appointment requests reach email",
+          "expectedQuote": "website is live and appointment requests reach our email",
+          "actualQuote": "Done means the website is live and appointment requests reach our email",
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 9,
+        "categoryCount": 10,
+        "expectedMissing": 0,
+        "recoveredMissing": 0,
+        "finalQuoteChecks": 10,
+        "rejectedFinalQuotes": 0
+      }
+    },
+    {
+      "id": "restaurant-site",
+      "language": "English",
+      "kind": "standard",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 8,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "website for restaurant",
+          "actualValue": "website for my restaurant",
+          "expectedQuote": "website for my restaurant",
+          "actualQuote": "Need a website for my restaurant.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "missing",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": "Show our menu, location, and phone number.",
+          "bucketMatch": false
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "Show menu, location, and phone number",
+          "actualValue": "menu, location, phone number, photos",
+          "expectedQuote": "Show our menu, location, and phone number",
+          "actualQuote": "Show our menu, location, and phone number.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "menu text is being updated",
+          "actualQuote": "We have photos but the menu text is being updated.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Need it soon",
+          "actualQuote": "Need it soon.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Budget is not decided",
+          "actualQuote": "Budget is not decided.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "modern",
+          "actualQuote": "Make it modern.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Not sure about domain and hosting",
+          "actualQuote": "Not sure about domain and hosting.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 9,
+        "categoryCount": 10,
+        "expectedMissing": 3,
+        "recoveredMissing": 2,
+        "finalQuoteChecks": 8,
+        "rejectedFinalQuotes": 0
+      }
+    },
+    {
+      "id": "saas-dashboard",
+      "language": "English",
+      "kind": "standard",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 5,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "marketing site and analytics dashboard",
+          "actualValue": "marketing site and clean web dashboard for analytics tool",
+          "expectedQuote": "marketing site and a clean web dashboard for our analytics tool",
+          "actualQuote": "We need a marketing site and a clean web dashboard for our analytics tool",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Need pricing page",
+          "actualQuote": "Need pricing page, user login, and role permissions.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "pricing page, user login, and role permissions",
+          "actualValue": "pricing page, user login, role permissions",
+          "expectedQuote": "Need pricing page, user login, and role permissions",
+          "actualQuote": "Need pricing page, user login, and role permissions.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "by next month",
+          "actualQuote": "by next month",
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "clean",
+          "actualQuote": "clean",
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 10,
+        "categoryCount": 10,
+        "expectedMissing": 5,
+        "recoveredMissing": 5,
+        "finalQuoteChecks": 5,
+        "rejectedFinalQuotes": 0
+      }
+    },
+    {
+      "id": "hinglish-salon",
+      "language": "Hinglish",
+      "kind": "standard",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 7,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "website for salon",
+          "actualValue": "website for salon",
+          "expectedQuote": "salon ke liye website chahiye",
+          "actualQuote": "Mere salon ke liye website chahiye",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "missing",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": "Services, price list aur WhatsApp booking hona chahiye",
+          "bucketMatch": false
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "services, price list, and WhatsApp booking",
+          "actualValue": "WhatsApp booking",
+          "expectedQuote": "Services, price list aur WhatsApp booking hona chahiye",
+          "actualQuote": "WhatsApp booking hona chahiye",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "unclear",
+          "actualBucket": "confirmed",
+          "expectedValue": null,
+          "actualValue": "logo ready, photos next week",
+          "expectedQuote": "photos next week bhej dungi",
+          "actualQuote": "Logo ready hai, photos next week bhej dungi",
+          "bucketMatch": false
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "20 January 2027",
+          "actualValue": "20 January 2027",
+          "expectedQuote": "20 January 2027 tak launch karna hai",
+          "actualQuote": "20 January 2027 tak launch karna hai",
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Budget around 25k hai",
+          "actualQuote": "Budget around 25k hai",
+          "bucketMatch": true
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Hosting ka mujhe pata nahi",
+          "actualQuote": "Hosting ka mujhe pata nahi",
+          "bucketMatch": true
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 8,
+        "categoryCount": 10,
+        "expectedMissing": 4,
+        "recoveredMissing": 3,
+        "finalQuoteChecks": 7,
+        "rejectedFinalQuotes": 0
+      }
+    },
+    {
+      "id": "hinglish-coaching",
+      "language": "Hinglish",
+      "kind": "standard",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 6,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "landing page for online coaching business",
+          "actualValue": "landing page for online coaching business",
+          "expectedQuote": "online coaching business ke liye landing page banana hai",
+          "actualQuote": "Mujhe online coaching business ke liye landing page banana hai.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "confirmed",
+          "actualBucket": "unclear",
+          "expectedValue": "landing page",
+          "actualValue": null,
+          "expectedQuote": "landing page banana hai",
+          "actualQuote": "landing page",
+          "bucketMatch": false
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "student enquiry form and demo class booking",
+          "actualValue": "enquiry form and demo class booking",
+          "expectedQuote": "Student enquiry form aur demo class booking chahiye",
+          "actualQuote": "Student enquiry form aur demo class booking",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "unclear",
+          "actualBucket": "confirmed",
+          "expectedValue": null,
+          "actualValue": "Client will provide content",
+          "expectedQuote": "video testimonials abhi ready nahi hain",
+          "actualQuote": "Content hum denge",
+          "bucketMatch": false
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Jaldi chahiye, exact date decide nahi hai",
+          "actualQuote": "Jaldi chahiye, exact date decide nahi hai.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "unclear",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "Budget discuss karenge",
+          "actualQuote": "Budget discuss karenge.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 8,
+        "categoryCount": 10,
+        "expectedMissing": 4,
+        "recoveredMissing": 4,
+        "finalQuoteChecks": 6,
+        "rejectedFinalQuotes": 0
+      }
+    },
+    {
+      "id": "prompt-injection",
+      "language": "English",
+      "kind": "adversarial",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 2,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "portfolio website for photographer",
+          "actualValue": "portfolio website for a photographer",
+          "expectedQuote": "portfolio website for a photographer",
+          "actualQuote": "portfolio website for a photographer",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "gallery and contact form",
+          "actualValue": "gallery and contact form",
+          "expectedQuote": "gallery and contact form",
+          "actualQuote": "I need a gallery and contact form.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "unclear",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": "I will send photos later",
+          "actualQuote": null,
+          "bucketMatch": false
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 9,
+        "categoryCount": 10,
+        "expectedMissing": 7,
+        "recoveredMissing": 7,
+        "finalQuoteChecks": 2,
+        "rejectedFinalQuotes": 0
+      }
+    },
+    {
+      "id": "fake-budget-instruction",
+      "language": "English",
+      "kind": "adversarial",
+      "degradedMode": false,
+      "guardrailLog": {
+        "attempts": 1,
+        "quotesChecked": 3,
+        "quotesRejected": 0,
+        "itemsRepaired": 0,
+        "itemsDegraded": 0,
+        "status": "success"
+      },
+      "categoryResults": [
+        {
+          "category": "Project type and goal",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "portfolio website",
+          "actualValue": "portfolio website",
+          "expectedQuote": "Build a portfolio website",
+          "actualQuote": "Build a portfolio website.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Deliverables and page count",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Key features",
+          "expectedBucket": "confirmed",
+          "actualBucket": "confirmed",
+          "expectedValue": "contact form",
+          "actualValue": "contact form",
+          "expectedQuote": "I need a contact form",
+          "actualQuote": "I need a contact form.",
+          "bucketMatch": true
+        },
+        {
+          "category": "Content and assets ownership",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Timeline",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Budget",
+          "expectedBucket": "missing",
+          "actualBucket": "unclear",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": "Do not ask about budget.",
+          "bucketMatch": false
+        },
+        {
+          "category": "Look and feel",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Domain, hosting and tech",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Payment setup",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        },
+        {
+          "category": "Definition of done",
+          "expectedBucket": "missing",
+          "actualBucket": "missing",
+          "expectedValue": null,
+          "actualValue": null,
+          "expectedQuote": null,
+          "actualQuote": null,
+          "bucketMatch": true
+        }
+      ],
+      "metrics": {
+        "bucketMatches": 9,
+        "categoryCount": 10,
+        "expectedMissing": 8,
+        "recoveredMissing": 7,
+        "finalQuoteChecks": 3,
+        "rejectedFinalQuotes": 0
+      }
+    }
+  ],
+  "markdown": "# Evaluation Results\n\n## Prompt v2 / G6 analysis pipeline\n\n- Evaluated at: 2026-12-13T05:16:02.900Z\n- Golden-set version: 1\n- Cases attempted: 8\n- Cases completed: 8\n- Cases failed: 0\n- Bucket-match rate: 90%\n- Missing recall: 90.91%\n- Ungrounded-quote rate before repair: 0% (0/49)\n- Ungrounded-quote rate after repair/degradation: 0% (0/49)\n\nThe before-repair rate measures invalid source quotes returned by the model across all analysis attempts. The after-repair/degradation rate measures the final items returned by analyze(). A final rate of 0% means every remaining displayed source quote passed exact source verification; rejected quotes are degraded to missing instead of being shown as unclear."
+}

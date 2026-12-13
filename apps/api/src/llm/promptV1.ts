@@ -134,6 +134,7 @@ export const LlmExtractionResponseSchema = z
   });
 
 export type LlmCandidateItem = z.infer<typeof LlmCandidateItemSchema>;
+export type LlmExtractionResponse = z.infer<typeof LlmExtractionResponseSchema>;
 
 export const LLM_EXTRACTION_JSON_SCHEMA = z.toJSONSchema(
   LlmExtractionResponseSchema,

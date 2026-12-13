@@ -17,6 +17,7 @@ const MAX_REPAIR_RETRIES = 2;
 
 export type GuardrailLog = {
   attempts: number;
+  quotesChecked: number;
   quotesRejected: number;
   itemsRepaired: number;
   itemsDegraded: number;
@@ -33,12 +34,14 @@ type ValidatedCandidates =
   | {
       ok: true;
       items: BriefItem[];
+      quotesChecked: number;
       quotesRejected: number;
     }
   | {
       ok: false;
       issues: ValidationIssue[];
       previousResponse: string;
+      quotesChecked: number;
       quotesRejected: number;
     };
 
@@ -179,9 +182,7 @@ export function fallbackExtract(rawText: string): BriefItem[] {
   );
 }
 
-export function forceVagueConfirmedItemsToUnclear(
-  item: BriefItem,
-): BriefItem {
+export function forceVagueConfirmedItemsToUnclear(item: BriefItem): BriefItem {
   const vagueWords = [
     "modern",
     "quickly",
@@ -253,9 +254,7 @@ function validateAndGuardCandidates(
     const parsed = ItemSchema.safeParse(candidate);
 
     if (!parsed.success) {
-      issues.push(
-        ...zodIssuesToValidationIssues(index, parsed.error.issues),
-      );
+      issues.push(...zodIssuesToValidationIssues(index, parsed.error.issues));
       continue;
     }
 
@@ -283,6 +282,7 @@ function validateAndGuardCandidates(
       ok: false,
       issues,
       previousResponse: serializeForRepair(candidates),
+      quotesChecked: 0,
       quotesRejected: 0,
     };
   }
@@ -296,9 +296,14 @@ function validateAndGuardCandidates(
   );
 
   const quoteIssues: ValidationIssue[] = [];
+  let quotesChecked = 0;
   let quotesRejected = 0;
 
   const verifiedItems = guardedItems.map((item, index) => {
+    if (item.provenance === "source_text" && item.bucket !== "missing") {
+      quotesChecked += 1;
+    }
+
     const verification = verifySourceQuote(rawText, item);
 
     if (verification.quoteRejected) {
@@ -318,6 +323,7 @@ function validateAndGuardCandidates(
       ok: false,
       issues: quoteIssues,
       previousResponse: serializeForRepair(candidates),
+      quotesChecked,
       quotesRejected,
     };
   }
@@ -330,6 +336,7 @@ function validateAndGuardCandidates(
         ok: false,
         issues: zodIssuesToValidationIssues(index, parsed.error.issues),
         previousResponse: serializeForRepair(candidates),
+        quotesChecked,
         quotesRejected,
       };
     }
@@ -338,6 +345,7 @@ function validateAndGuardCandidates(
   return {
     ok: true,
     items: verifiedItems,
+    quotesChecked,
     quotesRejected,
   };
 }
@@ -357,6 +365,7 @@ function countRepairableItems(
 
 function degradedResult(
   attempts: number,
+  quotesChecked: number,
   quotesRejected: number,
 ): AnalysisResult {
   return {
@@ -366,6 +375,7 @@ function degradedResult(
     degradedMode: true,
     guardrailLog: {
       attempts,
+      quotesChecked,
       quotesRejected,
       itemsRepaired: 0,
       itemsDegraded: STANDARD_DECISIONS.length,
@@ -387,6 +397,7 @@ export async function analyzeRawText(
     if (!fallbackValidation.ok) {
       return degradedResult(
         1,
+        fallbackValidation.quotesChecked,
         fallbackValidation.quotesRejected,
       );
     }
@@ -396,6 +407,7 @@ export async function analyzeRawText(
       degradedMode: false,
       guardrailLog: {
         attempts: 1,
+        quotesChecked: fallbackValidation.quotesChecked,
         quotesRejected: fallbackValidation.quotesRejected,
         itemsRepaired: 0,
         itemsDegraded: 0,
@@ -406,13 +418,10 @@ export async function analyzeRawText(
 
   let repair: RepairContext | undefined;
   let quotesRejected = 0;
+  let quotesChecked = 0;
   const repairedItemIndexes = new Set<number>();
 
-  for (
-    let attempt = 1;
-    attempt <= MAX_REPAIR_RETRIES + 1;
-    attempt += 1
-  ) {
+  for (let attempt = 1; attempt <= MAX_REPAIR_RETRIES + 1; attempt += 1) {
     let candidates: BriefItem[];
 
     try {
@@ -434,10 +443,11 @@ export async function analyzeRawText(
         }
       }
 
-      return degradedResult(attempt, quotesRejected);
+      return degradedResult(attempt, quotesChecked, quotesRejected);
     }
 
     const validation = validateAndGuardCandidates(rawText, candidates);
+    quotesChecked += validation.quotesChecked;
     quotesRejected += validation.quotesRejected;
 
     if (validation.ok) {
@@ -446,9 +456,9 @@ export async function analyzeRawText(
         degradedMode: false,
         guardrailLog: {
           attempts: attempt,
+          quotesChecked,
           quotesRejected,
-          itemsRepaired:
-            attempt > 1 ? repairedItemIndexes.size : 0,
+          itemsRepaired: attempt > 1 ? repairedItemIndexes.size : 0,
           itemsDegraded: 0,
           status: "success",
         },
@@ -466,10 +476,14 @@ export async function analyzeRawText(
       continue;
     }
 
-    return degradedResult(attempt, quotesRejected);
+    return degradedResult(attempt, quotesChecked, quotesRejected);
   }
 
-  return degradedResult(MAX_REPAIR_RETRIES + 1, quotesRejected);
+  return degradedResult(
+    MAX_REPAIR_RETRIES + 1,
+    quotesChecked,
+    quotesRejected,
+  );
 }
 
 export const analyze = analyzeRawText;

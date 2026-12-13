@@ -3,16 +3,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  ItemSchema,
   STANDARD_DECISIONS,
   type DecisionCategory,
 } from "@briefready/schema";
-import type { LLMClient } from "../llm/client";
 import {
   createConfiguredExtractionClient,
   GroqExtractionClient,
 } from "../llm/groqClient";
-import { forceVagueConfirmedItemsToUnclear } from "../services/extractor";
+import { analyze } from "../services/extractor";
 import { verifySourceQuote } from "../services/quoteVerifier";
 
 const ExpectedItemSchema = z.object({
@@ -23,7 +21,10 @@ const ExpectedItemSchema = z.object({
 
 const ExpectedLabelsSchema = z.object(
   Object.fromEntries(
-    STANDARD_DECISIONS.map((category) => [category, ExpectedItemSchema]),
+    STANDARD_DECISIONS.map((category) => [
+      category,
+      ExpectedItemSchema,
+    ]),
   ) as Record<DecisionCategory, typeof ExpectedItemSchema>,
 );
 
@@ -42,7 +43,10 @@ const GoldenSetSchema = z.object({
 
 type GoldenCase = z.infer<typeof GoldenCaseSchema>;
 
-function safeRate(numerator: number, denominator: number): number | null {
+function safeRate(
+  numerator: number,
+  denominator: number,
+): number | null {
   if (denominator === 0) {
     return null;
   }
@@ -62,58 +66,26 @@ async function readGoldenSet() {
 
 async function evaluateCase(
   goldenCase: GoldenCase,
-  client: LLMClient,
+  client: GroqExtractionClient,
 ) {
-  const rawItems = await client.extract(goldenCase.rawText);
+  const analysis = await analyze(goldenCase.rawText, client);
 
-  let quoteChecksBeforeRepair = 0;
-  let rejectedQuotesBeforeRepair = 0;
-
-  for (const item of rawItems) {
-    if (
-      item.provenance === "source_text" &&
-      item.bucket !== "missing"
-    ) {
-      quoteChecksBeforeRepair += 1;
-
-      if (verifySourceQuote(goldenCase.rawText, item).quoteRejected) {
-        rejectedQuotesBeforeRepair += 1;
-      }
-    }
-  }
-
-  const finalItems = rawItems.map((item) => {
-    const classificationSafeItem =
-      forceVagueConfirmedItemsToUnclear(item);
-
-    return verifySourceQuote(
-      goldenCase.rawText,
-      classificationSafeItem,
-    ).item;
-  });
-
-  for (const item of finalItems) {
-    ItemSchema.parse(item);
-  }
-
-  const finalByCategory = new Map(
-    finalItems.map((item) => [item.category, item]),
-  );
-
+  let finalQuoteChecks = 0;
+  let rejectedFinalQuotes = 0;
   let bucketMatches = 0;
   let expectedMissing = 0;
   let recoveredMissing = 0;
-  let quoteChecksAfterRepair = 0;
-  let rejectedQuotesAfterRepair = 0;
+
+  const itemByCategory = new Map(
+    analysis.items.map((item) => [item.category, item]),
+  );
 
   const categoryResults = STANDARD_DECISIONS.map((category) => {
     const expected = goldenCase.expected[category];
-    const actual = finalByCategory.get(category);
+    const actual = itemByCategory.get(category);
 
     if (!actual) {
-      throw new Error(
-        `Model output omitted category after validation: ${category}.`,
-      );
+      throw new Error(`analyze() omitted category: ${category}.`);
     }
 
     if (actual.bucket === expected.bucket) {
@@ -132,10 +104,10 @@ async function evaluateCase(
       actual.provenance === "source_text" &&
       actual.bucket !== "missing"
     ) {
-      quoteChecksAfterRepair += 1;
+      finalQuoteChecks += 1;
 
       if (verifySourceQuote(goldenCase.rawText, actual).quoteRejected) {
-        rejectedQuotesAfterRepair += 1;
+        rejectedFinalQuotes += 1;
       }
     }
 
@@ -143,11 +115,11 @@ async function evaluateCase(
       category,
       expectedBucket: expected.bucket,
       actualBucket: actual.bucket,
-      bucketMatch: actual.bucket === expected.bucket,
-      expectedQuote: expected.quote,
-      actualQuote: actual.quote,
       expectedValue: expected.value,
       actualValue: actual.value,
+      expectedQuote: expected.quote,
+      actualQuote: actual.quote,
+      bucketMatch: actual.bucket === expected.bucket,
     };
   });
 
@@ -155,55 +127,72 @@ async function evaluateCase(
     id: goldenCase.id,
     language: goldenCase.language,
     kind: goldenCase.kind,
+    degradedMode: analysis.degradedMode,
+    guardrailLog: analysis.guardrailLog,
     categoryResults,
     metrics: {
       bucketMatches,
       categoryCount: STANDARD_DECISIONS.length,
       expectedMissing,
       recoveredMissing,
-      quoteChecksBeforeRepair,
-      rejectedQuotesBeforeRepair,
-      quoteChecksAfterRepair,
-      rejectedQuotesAfterRepair,
+      finalQuoteChecks,
+      rejectedFinalQuotes,
     },
   };
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+function createMarkdownReport(
+  evaluatedAt: string,
+  result: {
+    goldenSetVersion: number;
+    casesAttempted: number;
+    casesCompleted: number;
+    casesFailed: number;
+    metrics: {
+      bucketMatchRatePercent: number | null;
+      missingRecallPercent: number | null;
+      ungroundedQuoteRateBeforeRepairPercent: number | null;
+      ungroundedQuoteRateAfterRepairPercent: number | null;
+      quotesCheckedBeforeRepair: number;
+      quotesRejectedBeforeRepair: number;
+      quotesCheckedAfterRepair: number;
+      quotesRejectedAfterRepair: number;
+    };
+  },
+): string {
+  return `# Evaluation Results
 
-async function evaluateCaseWithRetry(
-  goldenCase: GoldenCase,
-  client: LLMClient,
-  maxAttempts = 3,
-) {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await evaluateCase(goldenCase, client);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      const isRetryable =
-        message.includes("Rate limit reached") ||
-        message.includes("timed out");
-      if (!isRetryable || attempt === maxAttempts) {
-        throw error;
-      }
+## Prompt v2 / G6 analysis pipeline
 
-      const match = /try again in (\d+(?:\.\d+)?)s/i.exec(message);
-      const waitMs = match ? Math.ceil(Number(match[1]) * 1000) + 500 : 5000;
-      await sleep(waitMs);
-    }
-  }
+- Evaluated at: ${evaluatedAt}
+- Golden-set version: ${result.goldenSetVersion}
+- Cases attempted: ${result.casesAttempted}
+- Cases completed: ${result.casesCompleted}
+- Cases failed: ${result.casesFailed}
+- Bucket-match rate: ${result.metrics.bucketMatchRatePercent ?? "n/a"}%
+- Missing recall: ${result.metrics.missingRecallPercent ?? "n/a"}%
+- Ungrounded-quote rate before repair: ${result.metrics.ungroundedQuoteRateBeforeRepairPercent ?? "n/a"}% (${result.metrics.quotesRejectedBeforeRepair}/${result.metrics.quotesCheckedBeforeRepair})
+- Ungrounded-quote rate after repair/degradation: ${result.metrics.ungroundedQuoteRateAfterRepairPercent ?? "n/a"}% (${result.metrics.quotesRejectedAfterRepair}/${result.metrics.quotesCheckedAfterRepair})
 
-  throw new Error("Exhausted evaluation retry attempts.");
+The before-repair rate measures invalid source quotes returned by the model across all analysis attempts. The after-repair/degradation rate measures the final items returned by analyze(). A final rate of 0% means every remaining displayed source quote passed exact source verification; rejected quotes are degraded to missing instead of being shown as unclear.`;
 }
 
 async function run(): Promise<void> {
   const goldenSet = await readGoldenSet();
 
-  const client =
-    createConfiguredExtractionClient() ?? new GroqExtractionClient();
+  const configuredClient = createConfiguredExtractionClient();
+
+  if (!configuredClient) {
+    throw new Error(
+      "Missing GROQ_API_KEY or LLM_API_KEY. P6 evaluation requires a real configured LLM client.",
+    );
+  }
+
+  if (!(configuredClient instanceof GroqExtractionClient)) {
+    throw new Error(
+      "P6 evaluation requires the configured GroqExtractionClient.",
+    );
+  }
 
   type EvaluationResult =
     | Awaited<ReturnType<typeof evaluateCase>>
@@ -218,28 +207,34 @@ async function run(): Promise<void> {
 
   for (const goldenCase of goldenSet.cases) {
     try {
-      results.push(await evaluateCaseWithRetry(goldenCase, client));
+      results.push(await evaluateCase(goldenCase, configuredClient));
     } catch (error) {
       results.push({
         id: goldenCase.id,
         language: goldenCase.language,
         kind: goldenCase.kind,
         error:
-          error instanceof Error ? error.message : "Unknown evaluation error.",
+          error instanceof Error
+            ? error.message
+            : "Unknown evaluation failure.",
       });
     }
   }
 
-  const successfulResults = results.filter(
+  const completedResults = results.filter(
     (
       result,
-    ): result is Exclude<(typeof results)[number], { error: string }> =>
-      !("error" in result),
+    ): result is Exclude<
+      (typeof results)[number],
+      { error: string }
+    > => !("error" in result),
   );
 
-  const failedCases = results.filter((result) => "error" in result).length;
+  const failedCases = results.filter(
+    (result) => "error" in result,
+  ).length;
 
-  const totals = successfulResults.reduce(
+  const totals = completedResults.reduce(
     (current, result) => ({
       bucketMatches:
         current.bucketMatches + result.metrics.bucketMatches,
@@ -249,57 +244,71 @@ async function run(): Promise<void> {
         current.expectedMissing + result.metrics.expectedMissing,
       recoveredMissing:
         current.recoveredMissing + result.metrics.recoveredMissing,
-      quoteChecksBeforeRepair:
-        current.quoteChecksBeforeRepair +
-        result.metrics.quoteChecksBeforeRepair,
-      rejectedQuotesBeforeRepair:
-        current.rejectedQuotesBeforeRepair +
-        result.metrics.rejectedQuotesBeforeRepair,
-      quoteChecksAfterRepair:
-        current.quoteChecksAfterRepair +
-        result.metrics.quoteChecksAfterRepair,
-      rejectedQuotesAfterRepair:
-        current.rejectedQuotesAfterRepair +
-        result.metrics.rejectedQuotesAfterRepair,
+      quotesCheckedBeforeRepair:
+        current.quotesCheckedBeforeRepair +
+        result.guardrailLog.quotesChecked,
+      quotesRejectedBeforeRepair:
+        current.quotesRejectedBeforeRepair +
+        result.guardrailLog.quotesRejected,
+      quotesCheckedAfterRepair:
+        current.quotesCheckedAfterRepair +
+        result.metrics.finalQuoteChecks,
+      quotesRejectedAfterRepair:
+        current.quotesRejectedAfterRepair +
+        result.metrics.rejectedFinalQuotes,
     }),
     {
       bucketMatches: 0,
       categoryCount: 0,
       expectedMissing: 0,
       recoveredMissing: 0,
-      quoteChecksBeforeRepair: 0,
-      rejectedQuotesBeforeRepair: 0,
-      quoteChecksAfterRepair: 0,
-      rejectedQuotesAfterRepair: 0,
+      quotesCheckedBeforeRepair: 0,
+      quotesRejectedBeforeRepair: 0,
+      quotesCheckedAfterRepair: 0,
+      quotesRejectedAfterRepair: 0,
     },
   );
+
+  const metrics = {
+    bucketMatchRatePercent: safeRate(
+      totals.bucketMatches,
+      totals.categoryCount,
+    ),
+    missingRecallPercent: safeRate(
+      totals.recoveredMissing,
+      totals.expectedMissing,
+    ),
+    ungroundedQuoteRateBeforeRepairPercent: safeRate(
+      totals.quotesRejectedBeforeRepair,
+      totals.quotesCheckedBeforeRepair,
+    ),
+    ungroundedQuoteRateAfterRepairPercent: safeRate(
+      totals.quotesRejectedAfterRepair,
+      totals.quotesCheckedAfterRepair,
+    ),
+    quotesCheckedBeforeRepair: totals.quotesCheckedBeforeRepair,
+    quotesRejectedBeforeRepair: totals.quotesRejectedBeforeRepair,
+    quotesCheckedAfterRepair: totals.quotesCheckedAfterRepair,
+    quotesRejectedAfterRepair: totals.quotesRejectedAfterRepair,
+  };
+
+  const report = {
+    goldenSetVersion: goldenSet.version,
+    casesAttempted: goldenSet.cases.length,
+    casesCompleted: completedResults.length,
+    casesFailed: failedCases,
+    metrics,
+    results,
+  };
 
   console.log(
     JSON.stringify(
       {
-        goldenSetVersion: goldenSet.version,
-        casesAttempted: goldenSet.cases.length,
-        casesCompleted: successfulResults.length,
-        casesFailed: failedCases,
-        metrics: {
-          bucketMatchRatePercent: safeRate(
-            totals.bucketMatches,
-            totals.categoryCount,
-          ),
-          missingRecallPercent: safeRate(
-            totals.recoveredMissing,
-            totals.expectedMissing,
-          ),
-          ungroundedQuoteRateBeforeRepairPercent: safeRate(
-            totals.rejectedQuotesBeforeRepair,
-            totals.quoteChecksBeforeRepair,
-          ),
-          ungroundedQuoteRateAfterRepairPercent: safeRate(
-            totals.rejectedQuotesAfterRepair,
-            totals.quoteChecksAfterRepair,
-          )
-        },
-        results
+        ...report,
+        markdown: createMarkdownReport(
+          new Date().toISOString(),
+          report,
+        ),
       },
       null,
       2,
@@ -313,7 +322,9 @@ async function run(): Promise<void> {
 
 run().catch((error: unknown) => {
   const message =
-    error instanceof Error ? error.message : "Unknown evaluation failure.";
+    error instanceof Error
+      ? error.message
+      : "Unknown evaluation failure.";
 
   console.error(`Golden-set evaluation failed: ${message}`);
   process.exitCode = 1;
