@@ -328,14 +328,5 @@ Built for the CodeEncoders Hackathon by:
 - **Gaurav Goswami** — backend, database, guardrails, APIs, deployment, and evaluation
 - **Pragya Manna** — frontend UX, UI polish, client experience, and frontend/LLM integration
 
-## AI disclosure
-
-- Emergent was used for planning-stage prototype exploration.
-- Claude was used for planning and documents.
-- Codex was used for code assistance.
-- Groq is used inside the product for structured requirement extraction.
-- No external productivity integrations are called by BriefReady exports.
-
----
 
 **BriefReady: from vague client messages to a brief that is ready to trust.**
