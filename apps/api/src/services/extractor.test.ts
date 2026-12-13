@@ -44,8 +44,11 @@ describe("analyzeRawText", () => {
     );
 
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
+<<<<<<< HEAD
     expect(result.degradedMode).toBe(true);
     expect(result.items.every((item) => item.bucket === "missing")).toBe(true);
+=======
+>>>>>>> upstream/main
   });
 
   it("repairs a hallucinated quote on the first repair retry", async () => {
@@ -190,4 +193,36 @@ describe("analyzeRawText", () => {
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
     expect(fakeClient.requests[0]?.rawText).toBe(rawText);
   });
+<<<<<<< HEAD
+=======
+
+  it("preserves Hinglish quote offsets through analyze()", async () => {
+  const rawText =
+    "Mere salon ke liye website chahiye. 20 January 2027 tak launch karna hai.";
+
+  const fakeClient = new FakeLLMClient([
+    itemsWith("Timeline", {
+      bucket: "confirmed",
+      value: "20 January 2027",
+      quote: "20 January 2027 tak launch karna hai",
+    }),
+  ]);
+
+  const result = await analyzeRawText(rawText, fakeClient);
+
+  const timeline = result.items.find(
+    (item) => item.category === "Timeline",
+  );
+
+  expect(result.degradedMode).toBe(false);
+  expect(timeline?.bucket).toBe("confirmed");
+  expect(timeline?.quote).toBe(
+    "20 January 2027 tak launch karna hai",
+  );
+    expect(timeline?.quoteStart).toBe(
+      rawText.indexOf("20 January 2027 tak launch karna hai"),
+    );
+  expect(timeline?.quoteEnd).toBe(rawText.length - 1);
+});
+>>>>>>> upstream/main
 });

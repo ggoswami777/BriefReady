@@ -4,11 +4,15 @@ import {
   type BriefItem,
   type DecisionCategory,
 } from "@briefready/schema";
+<<<<<<< HEAD
 import {
   LLM_EXTRACTION_JSON_SCHEMA,
   LlmExtractionResponseSchema,
   type LlmCandidateItem,
 } from "./promptV1";
+=======
+import { getRuntimeConfig } from "../config";
+>>>>>>> upstream/main
 import {
   LLMConfigurationError,
   LLMResponseError,
@@ -18,6 +22,7 @@ import {
   type ValidationIssue,
 } from "./client";
 import {
+<<<<<<< HEAD
   buildExtractionUserPrompt,
   EXTRACTION_SYSTEM_PROMPT_V1,
 } from "./promptV1";
@@ -26,6 +31,17 @@ const DEFAULT_MODEL = "openai/gpt-oss-20b";
 const DEFAULT_BASE_URL =
   "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_TIMEOUT_MS = 12_000;
+=======
+  LLM_EXTRACTION_JSON_SCHEMA,
+  LlmExtractionResponseSchema,
+  type LlmCandidateItem,
+  buildExtractionUserPromptV2,
+  EXTRACTION_SYSTEM_PROMPT_V2,
+} from "./promptV2";
+
+const DEFAULT_MODEL = "openai/gpt-oss-20b";
+const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1/chat/completions";
+>>>>>>> upstream/main
 
 type GroqResponse = {
   choices?: Array<{
@@ -81,9 +97,13 @@ function validateCandidates(value: unknown): LlmCandidateItem[] {
   return parsed.data.items;
 }
 
+<<<<<<< HEAD
 function toBriefItems(
   candidates: LlmCandidateItem[],
 ): BriefItem[] {
+=======
+function toBriefItems(candidates: LlmCandidateItem[]): BriefItem[] {
+>>>>>>> upstream/main
   return candidates.map((candidate) => ({
     id: randomUUID(),
     category: candidate.category,
@@ -115,12 +135,19 @@ export class GroqExtractionClient implements LLMClient {
     this.baseUrl =
       options?.baseUrl ?? process.env.LLM_BASE_URL ?? DEFAULT_BASE_URL;
     this.model = options?.model ?? process.env.LLM_MODEL ?? DEFAULT_MODEL;
+<<<<<<< HEAD
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   async extract(
     input: string | LLMExtractionRequest,
   ): Promise<BriefItem[]> {
+=======
+    this.timeoutMs = options?.timeoutMs ?? getRuntimeConfig().llmTimeoutMs;
+  }
+
+  async extract(input: string | LLMExtractionRequest): Promise<BriefItem[]> {
+>>>>>>> upstream/main
     const request: LLMExtractionRequest =
       typeof input === "string" ? { rawText: input } : input;
 
@@ -138,11 +165,19 @@ export class GroqExtractionClient implements LLMClient {
         messages: [
           {
             role: "system",
+<<<<<<< HEAD
             content: EXTRACTION_SYSTEM_PROMPT_V1,
           },
           {
             role: "user",
             content: buildExtractionUserPrompt(
+=======
+            content: EXTRACTION_SYSTEM_PROMPT_V2,
+          },
+          {
+            role: "user",
+            content: buildExtractionUserPromptV2(
+>>>>>>> upstream/main
               request.rawText,
               request.repair,
             ),
@@ -185,9 +220,13 @@ export class GroqExtractionClient implements LLMClient {
     const content = body?.choices?.[0]?.message?.content;
 
     if (!content) {
+<<<<<<< HEAD
       throw new LLMResponseError(
         "LLM response did not include content.",
       );
+=======
+      throw new LLMResponseError("LLM response did not include content.");
+>>>>>>> upstream/main
     }
 
     let parsed: unknown;
@@ -219,4 +258,8 @@ export function createConfiguredExtractionClient(): LLMClient | null {
   }
 
   return new GroqExtractionClient({ apiKey });
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> upstream/main

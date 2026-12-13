@@ -66,6 +66,7 @@ Responses:
 - `401`: missing or invalid edit token
 - `404`: workspace does not exist
 - `409`: analysis already in progress
+- `429`: analysis rate limit exceeded
 
 ### `PATCH /api/workspaces/:id`
 Renames a workspace. Requires `x-edit-token`.
@@ -109,12 +110,34 @@ Responses:
 
 Freelancer edits have `provenance: "freelancer"` and no source quote.
 
-### `DELETE /api/workspaces/:id`
-Deletes the workspace and all dependent data.
-Requires `x-edit-token`.
+### `PATCH /api/workspaces/:id`
+
+Renames a freelancer workspace. Requires `x-edit-token`.
+
+Request body:
+
+```json
+{
+  "name": "Shoe store website"
+}
+```
 
 Responses:
-- `204`, `401`, or `404`.
+
+- `200`: `{ "workspace": Workspace }`
+- `400`: invalid workspace name
+- `401`: missing or invalid edit token
+- `404`: workspace does not exist
+
+### `DELETE /api/workspaces/:id`
+
+Deletes a workspace and all dependent records. Requires `x-edit-token`.
+
+Responses:
+
+- `204`: workspace deleted
+- `401`: missing or invalid edit token
+- `404`: workspace does not exist
 
 Workspaces are automatically deleted 30 days after creation. They can also be
 deleted immediately from the workspace page.
@@ -125,26 +148,39 @@ Every null item value renders as `To be confirmed`. The response is
 `text/plain`; requires `x-edit-token`.
 
 ### `GET /api/clarify/:slug`
+<<<<<<< HEAD
 Returns the workspace name and deterministic unresolved questions with neutral
 option guides only. The response omits source quotes/text, audit notes, and edit
 tokens.
+=======
+>>>>>>> upstream/main
 
-### `POST /api/clarify/:slug`
-Saves client answers.
+Returns only unresolved questions and their neutral option guides for a client clarification link.
 
-Request body:
+It never returns source text, workspace metadata, audit events, source quotes, freelancer notes, edit tokens, or client slug metadata.
+
+Response:
+
 ```json
 {
-  "answers": [
+  "questions": [
     {
-      "itemId": "item-id",
-      "value": "We will provide product photos next week"
+      "itemId": "uuid",
+      "category": "Budget",
+      "label": "Budget",
+      "question": "What budget range are you comfortable with?",
+      "priority": 6,
+      "optionGuide": [
+        "A range helps the freelancer recommend a suitable scope.",
+        "You may choose 'Not sure yet' if you need an estimate first."
+      ]
     }
   ]
 }
 ```
 
 Responses:
+<<<<<<< HEAD
 - `200`: `{ "submittedAt": "..." }`
 - `400`: invalid answer
 - `404`: invalid clarification link
@@ -152,6 +188,51 @@ Responses:
 Answers update only currently open items. Non-empty saved answers use
 `provenance: "client_form"`; null/blank answers (including “Not sure yet”)
 remain unresolved. A snapshot is written for the submission.
+=======
+- `200`: safe unresolved questions
+- `404`: invalid clarification link
+
+### `POST /api/clarify/:slug`
+
+Saves between one and ten client answers.
+
+Request body:
+
+```json
+{
+  "answers": [
+    {
+      "itemId": "uuid",
+      "value": "INR 40,000 to 50,000"
+    }
+  ]
+}
+```
+
+A substantive answer promotes the matching item to:
+- `bucket: "confirmed"`
+- `provenance: "client_form"`
+- `quote: null`
+- `quoteStart: null`
+- `quoteEnd: null`
+
+`Not sure yet` remains unresolved and does not alter the item’s bucket, value, provenance, quote, or version.
+
+Response:
+
+```json
+{
+  "resolvedItemIds": ["uuid"],
+  "unresolvedItemIds": []
+}
+```
+
+Responses:
+- `200`: answers saved
+- `400`: invalid answer shape or item
+- `404`: invalid clarification link
+- `409`: question was already resolved
+>>>>>>> upstream/main
 
 ### `GET /api/health`
 Returns service status. No authentication required.

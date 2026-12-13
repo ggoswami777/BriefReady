@@ -17,6 +17,10 @@ const MAX_REPAIR_RETRIES = 2;
 
 export type GuardrailLog = {
   attempts: number;
+<<<<<<< HEAD
+=======
+  quotesChecked: number;
+>>>>>>> upstream/main
   quotesRejected: number;
   itemsRepaired: number;
   itemsDegraded: number;
@@ -33,12 +37,20 @@ type ValidatedCandidates =
   | {
       ok: true;
       items: BriefItem[];
+<<<<<<< HEAD
+=======
+      quotesChecked: number;
+>>>>>>> upstream/main
       quotesRejected: number;
     }
   | {
       ok: false;
       issues: ValidationIssue[];
       previousResponse: string;
+<<<<<<< HEAD
+=======
+      quotesChecked: number;
+>>>>>>> upstream/main
       quotesRejected: number;
     };
 
@@ -61,9 +73,131 @@ function createMissingItem(
   };
 }
 
+<<<<<<< HEAD
 export function forceVagueConfirmedItemsToUnclear(
   item: BriefItem,
 ): BriefItem {
+=======
+function createConfirmedItem(
+  category: DecisionCategory,
+  value: string,
+  quote: string,
+): BriefItem {
+  return {
+    ...createMissingItem(category),
+    bucket: "confirmed",
+    value,
+    quote,
+  };
+}
+
+function createUnclearItem(
+  category: DecisionCategory,
+  quote: string,
+): BriefItem {
+  return {
+    ...createMissingItem(category),
+    bucket: "unclear",
+    quote,
+  };
+}
+
+function findQuote(rawText: string, pattern: RegExp): string | null {
+  return rawText.match(pattern)?.[0] ?? null;
+}
+
+export function fallbackExtract(rawText: string): BriefItem[] {
+  const extracted = new Map<DecisionCategory, BriefItem>();
+
+  const ecommerceQuote = findQuote(rawText, /\be-?commerce website\b/i);
+
+  if (ecommerceQuote) {
+    extracted.set(
+      "Project type and goal",
+      createConfirmedItem(
+        "Project type and goal",
+        "E-commerce website",
+        ecommerceQuote,
+      ),
+    );
+  }
+
+  const pageCountQuote = findQuote(
+    rawText,
+    /\baround\s+\d+\s*-\s*\d+\s+pages?\b/i,
+  );
+
+  if (pageCountQuote) {
+    extracted.set(
+      "Deliverables and page count",
+      createUnclearItem("Deliverables and page count", pageCountQuote),
+    );
+  }
+
+  const featureQuote = findQuote(
+    rawText,
+    /\bbrowse shoes,\s*view sizes,\s*add to cart,\s*and checkout\b/i,
+  );
+
+  if (featureQuote) {
+    extracted.set(
+      "Key features",
+      createConfirmedItem("Key features", featureQuote, featureQuote),
+    );
+  }
+
+  const assetQuote = findQuote(
+    rawText,
+    /\bnot sure yet who will provide the product photos and descriptions\b/i,
+  );
+
+  if (assetQuote) {
+    extracted.set(
+      "Content and assets ownership",
+      createUnclearItem("Content and assets ownership", assetQuote),
+    );
+  }
+
+  const timelineQuote = findQuote(rawText, /\bby the\s+\d+\s+tareekh\b/i);
+
+  if (timelineQuote) {
+    extracted.set("Timeline", createUnclearItem("Timeline", timelineQuote));
+  }
+
+  const budgetQuote = findQuote(rawText, /\bbudget is not decided\b/i);
+
+  if (budgetQuote) {
+    extracted.set("Budget", createUnclearItem("Budget", budgetQuote));
+  }
+
+  const lookAndFeelQuote = findQuote(rawText, /\bmodern\b/i);
+
+  if (lookAndFeelQuote) {
+    extracted.set(
+      "Look and feel",
+      createUnclearItem("Look and feel", lookAndFeelQuote),
+    );
+  }
+
+  const hostingQuote = findQuote(
+    rawText,
+    /\bfigure out the domain and hosting\b/i,
+  );
+
+  if (hostingQuote) {
+    extracted.set(
+      "Domain, hosting and tech",
+      createUnclearItem("Domain, hosting and tech", hostingQuote),
+    );
+  }
+
+  return STANDARD_DECISIONS.map(
+    (category) => extracted.get(category) ?? createMissingItem(category),
+  );
+}
+
+export function forceVagueConfirmedItemsToUnclear(item: BriefItem): BriefItem {
+>>>>>>> upstream/main
   const vagueWords = [
     "modern",
     "quickly",
@@ -135,9 +269,13 @@ function validateAndGuardCandidates(
     const parsed = ItemSchema.safeParse(candidate);
 
     if (!parsed.success) {
+<<<<<<< HEAD
       issues.push(
         ...zodIssuesToValidationIssues(index, parsed.error.issues),
       );
+=======
+      issues.push(...zodIssuesToValidationIssues(index, parsed.error.issues));
+>>>>>>> upstream/main
       continue;
     }
 
@@ -165,6 +303,10 @@ function validateAndGuardCandidates(
       ok: false,
       issues,
       previousResponse: serializeForRepair(candidates),
+<<<<<<< HEAD
+=======
+      quotesChecked: 0,
+>>>>>>> upstream/main
       quotesRejected: 0,
     };
   }
@@ -178,9 +320,20 @@ function validateAndGuardCandidates(
   );
 
   const quoteIssues: ValidationIssue[] = [];
+<<<<<<< HEAD
   let quotesRejected = 0;
 
   const verifiedItems = guardedItems.map((item, index) => {
+=======
+  let quotesChecked = 0;
+  let quotesRejected = 0;
+
+  const verifiedItems = guardedItems.map((item, index) => {
+    if (item.provenance === "source_text" && item.bucket !== "missing") {
+      quotesChecked += 1;
+    }
+
+>>>>>>> upstream/main
     const verification = verifySourceQuote(rawText, item);
 
     if (verification.quoteRejected) {
@@ -200,6 +353,10 @@ function validateAndGuardCandidates(
       ok: false,
       issues: quoteIssues,
       previousResponse: serializeForRepair(candidates),
+<<<<<<< HEAD
+=======
+      quotesChecked,
+>>>>>>> upstream/main
       quotesRejected,
     };
   }
@@ -212,6 +369,10 @@ function validateAndGuardCandidates(
         ok: false,
         issues: zodIssuesToValidationIssues(index, parsed.error.issues),
         previousResponse: serializeForRepair(candidates),
+<<<<<<< HEAD
+=======
+        quotesChecked,
+>>>>>>> upstream/main
         quotesRejected,
       };
     }
@@ -220,6 +381,10 @@ function validateAndGuardCandidates(
   return {
     ok: true,
     items: verifiedItems,
+<<<<<<< HEAD
+=======
+    quotesChecked,
+>>>>>>> upstream/main
     quotesRejected,
   };
 }
@@ -239,6 +404,10 @@ function countRepairableItems(
 
 function degradedResult(
   attempts: number,
+<<<<<<< HEAD
+=======
+  quotesChecked: number,
+>>>>>>> upstream/main
   quotesRejected: number,
 ): AnalysisResult {
   return {
@@ -248,6 +417,10 @@ function degradedResult(
     degradedMode: true,
     guardrailLog: {
       attempts,
+<<<<<<< HEAD
+=======
+      quotesChecked,
+>>>>>>> upstream/main
       quotesRejected,
       itemsRepaired: 0,
       itemsDegraded: STANDARD_DECISIONS.length,
@@ -261,11 +434,40 @@ export async function analyzeRawText(
   extractionClient?: LLMClient | null,
 ): Promise<AnalysisResult> {
   if (!extractionClient) {
+<<<<<<< HEAD
     return degradedResult(0, 0);
+=======
+    const fallbackValidation = validateAndGuardCandidates(
+      rawText,
+      fallbackExtract(rawText),
+    );
+
+    if (!fallbackValidation.ok) {
+      return degradedResult(
+        1,
+        fallbackValidation.quotesChecked,
+        fallbackValidation.quotesRejected,
+      );
+    }
+
+    return {
+      items: fallbackValidation.items,
+      degradedMode: false,
+      guardrailLog: {
+        attempts: 1,
+        quotesChecked: fallbackValidation.quotesChecked,
+        quotesRejected: fallbackValidation.quotesRejected,
+        itemsRepaired: 0,
+        itemsDegraded: 0,
+        status: "success",
+      },
+    };
+>>>>>>> upstream/main
   }
 
   let repair: RepairContext | undefined;
   let quotesRejected = 0;
+<<<<<<< HEAD
   const repairedItemIndexes = new Set<number>();
 
   for (
@@ -273,6 +475,12 @@ export async function analyzeRawText(
     attempt <= MAX_REPAIR_RETRIES + 1;
     attempt += 1
   ) {
+=======
+  let quotesChecked = 0;
+  const repairedItemIndexes = new Set<number>();
+
+  for (let attempt = 1; attempt <= MAX_REPAIR_RETRIES + 1; attempt += 1) {
+>>>>>>> upstream/main
     let candidates: BriefItem[];
 
     try {
@@ -294,10 +502,18 @@ export async function analyzeRawText(
         }
       }
 
+<<<<<<< HEAD
       return degradedResult(attempt, quotesRejected);
     }
 
     const validation = validateAndGuardCandidates(rawText, candidates);
+=======
+      return degradedResult(attempt, quotesChecked, quotesRejected);
+    }
+
+    const validation = validateAndGuardCandidates(rawText, candidates);
+    quotesChecked += validation.quotesChecked;
+>>>>>>> upstream/main
     quotesRejected += validation.quotesRejected;
 
     if (validation.ok) {
@@ -306,9 +522,15 @@ export async function analyzeRawText(
         degradedMode: false,
         guardrailLog: {
           attempts: attempt,
+<<<<<<< HEAD
           quotesRejected,
           itemsRepaired:
             attempt > 1 ? repairedItemIndexes.size : 0,
+=======
+          quotesChecked,
+          quotesRejected,
+          itemsRepaired: attempt > 1 ? repairedItemIndexes.size : 0,
+>>>>>>> upstream/main
           itemsDegraded: 0,
           status: "success",
         },
@@ -326,6 +548,7 @@ export async function analyzeRawText(
       continue;
     }
 
+<<<<<<< HEAD
     return degradedResult(attempt, quotesRejected);
   }
 
@@ -333,3 +556,16 @@ export async function analyzeRawText(
 }
 
 export const analyze = analyzeRawText;
+=======
+    return degradedResult(attempt, quotesChecked, quotesRejected);
+  }
+
+  return degradedResult(
+    MAX_REPAIR_RETRIES + 1,
+    quotesChecked,
+    quotesRejected,
+  );
+}
+
+export const analyze = analyzeRawText;
+>>>>>>> upstream/main

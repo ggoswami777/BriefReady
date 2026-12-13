@@ -1,12 +1,16 @@
 import {
   SAMPLE_FIXTURES,
   STANDARD_DECISIONS,
+<<<<<<< HEAD
   getOpenQuestions,
+=======
+>>>>>>> upstream/main
   type BriefItem,
   type Bucket,
   type DecisionCategory,
   type SampleFixture,
 } from "@briefready/schema";
+<<<<<<< HEAD
 import { formatWorkspaceExport, type ExportFormat } from "./exportBrief";
 import {
   cacheClarifySnapshot,
@@ -15,6 +19,8 @@ import {
   removeWorkspaceFromIndex,
   renameWorkspaceInIndex,
 } from "./workspaceIndex";
+=======
+>>>>>>> upstream/main
 
 export type Workspace = {
   id: string;
@@ -49,8 +55,11 @@ export type WorkspaceDetails = {
   workspace: Workspace;
   items: BriefItem[];
   auditEvents: AuditEvent[];
+<<<<<<< HEAD
   guardrailLog?: GuardrailLog;
   questions?: ClarifyQuestion[];
+=======
+>>>>>>> upstream/main
 };
 
 export type CreateWorkspaceInput = {
@@ -77,6 +86,7 @@ export type UpdateWorkspaceItemInput = {
   expectedVersion: number;
 };
 
+<<<<<<< HEAD
 export type ApiHealthStatus = {
   ok: boolean;
   decisionsCount?: number;
@@ -108,6 +118,8 @@ export type ClarifyAnswerInput = {
   value: string | null;
 };
 
+=======
+>>>>>>> upstream/main
 export class WorkspaceItemConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -115,6 +127,7 @@ export class WorkspaceItemConflictError extends Error {
   }
 }
 
+<<<<<<< HEAD
 export class WorkspaceAuthOrMissingError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -129,12 +142,19 @@ const apiBaseUrl =
 
 const envMockMode = import.meta.env.VITE_USE_MOCK_API === "true";
 const mockOverrideKey = "briefready:demo-mode";
+=======
+const apiBaseUrl =
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api";
+
+const useMockApi = import.meta.env.VITE_USE_MOCK_API !== "false";
+>>>>>>> upstream/main
 const mockStorageKey = "briefready:mock-workspaces";
 
 function createId(): string {
   return crypto.randomUUID();
 }
 
+<<<<<<< HEAD
 export function getApiBaseUrl(): string {
   return apiBaseUrl;
 }
@@ -163,6 +183,8 @@ export function setMockModeOverride(enabled: boolean): void {
   }
 }
 
+=======
+>>>>>>> upstream/main
 function readMockWorkspaces(): CreateWorkspaceResponse[] {
   try {
     const raw = window.sessionStorage.getItem(mockStorageKey);
@@ -216,10 +238,13 @@ function createItem(
   };
 }
 
+<<<<<<< HEAD
 function findPatternQuote(rawText: string, pattern: RegExp): string | null {
   return rawText.match(pattern)?.[0] ?? null;
 }
 
+=======
+>>>>>>> upstream/main
 function createMockItems(rawText: string): BriefItem[] {
   const byCategory = new Map<DecisionCategory, BriefItem>();
 
@@ -232,6 +257,7 @@ function createMockItems(rawText: string): BriefItem[] {
     byCategory.set(category, createItem(rawText, category, bucket, value, quote));
   };
 
+<<<<<<< HEAD
   const ecomQuote = findPatternQuote(rawText, /\be-?commerce website\b/i);
   const marketingQuote = findPatternQuote(
     rawText,
@@ -265,10 +291,32 @@ function createMockItems(rawText: string): BriefItem[] {
     /\bpricing page,\s*user login,\s*and role permissions\b/i,
   );
   if (shoeFeaturesQuote) {
+=======
+  if (rawText.includes("e-commerce website")) {
+    register(
+      "Project type and goal",
+      "confirmed",
+      "E-commerce website",
+      "e-commerce website",
+    );
+  }
+
+  if (rawText.includes("around 5-10 pages")) {
+    register(
+      "Deliverables and page count",
+      "unclear",
+      null,
+      "around 5-10 pages",
+    );
+  }
+
+  if (rawText.includes("browse shoes, view sizes, add to cart, and checkout")) {
+>>>>>>> upstream/main
     register(
       "Key features",
       "confirmed",
       "Browse shoes, view sizes, add to cart, and checkout",
+<<<<<<< HEAD
       shoeFeaturesQuote,
     );
   } else if (saasFeaturesQuote) {
@@ -318,6 +366,40 @@ function createMockItems(rawText: string): BriefItem[] {
   );
   if (hostingQuote) {
     register("Domain, hosting and tech", "unclear", null, hostingQuote);
+=======
+      "browse shoes, view sizes, add to cart, and checkout",
+    );
+  }
+
+  if (rawText.includes("not sure yet who will provide")) {
+    register(
+      "Content and assets ownership",
+      "unclear",
+      null,
+      "not sure yet who will provide the product photos and descriptions",
+    );
+  }
+
+  if (rawText.includes("by the 15 tareekh")) {
+    register("Timeline", "unclear", null, "by the 15 tareekh");
+  }
+
+  if (rawText.includes("Budget is not decided")) {
+    register("Budget", "unclear", null, "Budget is not decided");
+  }
+
+  if (rawText.includes("modern")) {
+    register("Look and feel", "unclear", null, "modern");
+  }
+
+  if (rawText.includes("figure out the domain and hosting")) {
+    register(
+      "Domain, hosting and tech",
+      "unclear",
+      null,
+      "figure out the domain and hosting",
+    );
+>>>>>>> upstream/main
   }
 
   return STANDARD_DECISIONS.map(
@@ -332,7 +414,10 @@ function createMockWorkspace(
   const workspaceId = createId();
   const editToken = `mock-${createId()}`;
   const clientSlug = `mock-${createId()}`;
+<<<<<<< HEAD
   const items = createMockItems(input.rawText);
+=======
+>>>>>>> upstream/main
 
   const response: CreateWorkspaceResponse = {
     workspace: {
@@ -344,6 +429,7 @@ function createMockWorkspace(
       createdAt: now,
       updatedAt: now,
     },
+<<<<<<< HEAD
     items,
     auditEvents: [
       {
@@ -376,6 +462,15 @@ function createMockWorkspace(
     updatedAt: now,
   });
 
+=======
+    items: [],
+    auditEvents: [],
+    editToken,
+    clientSlug,
+  };
+
+  writeMockWorkspaces([response, ...readMockWorkspaces()]);
+>>>>>>> upstream/main
   return response;
 }
 
@@ -398,6 +493,7 @@ async function parseError(response: Response): Promise<string> {
   return `Request failed with status ${response.status}.`;
 }
 
+<<<<<<< HEAD
 export function getSampleFixtures(): SampleFixture[] {
   return SAMPLE_FIXTURES;
 }
@@ -438,12 +534,24 @@ export async function checkApiHealth(): Promise<ApiHealthStatus> {
           : "Could not reach backend server.",
     };
   }
+=======
+export function isMockMode(): boolean {
+  return useMockApi;
+}
+
+export function getSampleFixtures(): SampleFixture[] {
+  return SAMPLE_FIXTURES;
+>>>>>>> upstream/main
 }
 
 export async function createWorkspace(
   input: CreateWorkspaceInput,
 ): Promise<CreateWorkspaceResponse> {
+<<<<<<< HEAD
   if (isMockMode()) {
+=======
+  if (useMockApi) {
+>>>>>>> upstream/main
     return createMockWorkspace(input);
   }
 
@@ -457,6 +565,7 @@ export async function createWorkspace(
     throw new Error(await parseError(response));
   }
 
+<<<<<<< HEAD
   const created = (await response.json()) as CreateWorkspaceResponse;
 
   cacheClarifySnapshot({
@@ -467,19 +576,27 @@ export async function createWorkspace(
   });
 
   return created;
+=======
+  return (await response.json()) as CreateWorkspaceResponse;
+>>>>>>> upstream/main
 }
 
 export async function getWorkspace(
   workspaceId: string,
   editToken: string,
 ): Promise<WorkspaceDetails> {
+<<<<<<< HEAD
   if (isMockMode()) {
+=======
+  if (useMockApi) {
+>>>>>>> upstream/main
     const workspace = readMockWorkspaces().find(
       (item) =>
         item.workspace.id === workspaceId && item.editToken === editToken,
     );
 
     if (!workspace) {
+<<<<<<< HEAD
       throw new WorkspaceAuthOrMissingError(
         404,
         "Demo workspace is unavailable in this browser session.",
@@ -489,6 +606,9 @@ export async function getWorkspace(
     const localEntry = readWorkspaceIndex().find((w) => w.id === workspaceId);
     if (localEntry && localEntry.name !== workspace.workspace.name) {
       workspace.workspace.name = localEntry.name;
+=======
+      throw new Error("Mock workspace is unavailable in this browser session.");
+>>>>>>> upstream/main
     }
 
     return workspace;
@@ -498,6 +618,7 @@ export async function getWorkspace(
     headers: { "x-edit-token": editToken },
   });
 
+<<<<<<< HEAD
   if (response.status === 401 || response.status === 404) {
     throw new WorkspaceAuthOrMissingError(
       response.status,
@@ -505,10 +626,13 @@ export async function getWorkspace(
     );
   }
 
+=======
+>>>>>>> upstream/main
   if (!response.ok) {
     throw new Error(await parseError(response));
   }
 
+<<<<<<< HEAD
   const loaded = (await response.json()) as WorkspaceDetails;
 
   cacheClarifySnapshot({
@@ -604,13 +728,20 @@ export async function deleteWorkspace(
     }
     throw error;
   }
+=======
+  return (await response.json()) as WorkspaceDetails;
+>>>>>>> upstream/main
 }
 
 export async function runWorkspaceAnalysis(
   workspaceId: string,
   editToken: string,
 ): Promise<AnalysisResponse> {
+<<<<<<< HEAD
   if (isMockMode()) {
+=======
+  if (useMockApi) {
+>>>>>>> upstream/main
     const workspaces = readMockWorkspaces();
     const index = workspaces.findIndex(
       (item) =>
@@ -618,7 +749,11 @@ export async function runWorkspaceAnalysis(
     );
 
     if (index === -1) {
+<<<<<<< HEAD
       throw new Error("Demo workspace is unavailable in this browser session.");
+=======
+      throw new Error("Mock workspace is unavailable in this browser session.");
+>>>>>>> upstream/main
     }
 
     const existing = workspaces[index]!;
@@ -632,8 +767,11 @@ export async function runWorkspaceAnalysis(
       status: "success",
     };
 
+<<<<<<< HEAD
     const items = createMockItems(existing.workspace.rawText);
 
+=======
+>>>>>>> upstream/main
     const updated: CreateWorkspaceResponse = {
       ...existing,
       workspace: {
@@ -641,7 +779,11 @@ export async function runWorkspaceAnalysis(
         degradedMode: false,
         updatedAt: now,
       },
+<<<<<<< HEAD
       items,
+=======
+      items: createMockItems(existing.workspace.rawText),
+>>>>>>> upstream/main
       auditEvents: [
         {
           id: createId(),
@@ -650,7 +792,11 @@ export async function runWorkspaceAnalysis(
           actor: "system",
           action: "workspace_reanalyzed",
           beforeState: null,
+<<<<<<< HEAD
           afterState: { mode: "demo", itemCount: items.length },
+=======
+          afterState: { mode: "mock" },
+>>>>>>> upstream/main
           createdAt: now,
         },
         ...existing.auditEvents,
@@ -661,6 +807,7 @@ export async function runWorkspaceAnalysis(
     workspaces[index] = updated;
     writeMockWorkspaces(workspaces);
 
+<<<<<<< HEAD
     cacheClarifySnapshot({
       slug: updated.workspace.clientSlug,
       workspaceName: updated.workspace.name,
@@ -668,6 +815,8 @@ export async function runWorkspaceAnalysis(
       updatedAt: now,
     });
 
+=======
+>>>>>>> upstream/main
     return {
       workspace: updated.workspace,
       items: updated.items,
@@ -685,6 +834,7 @@ export async function runWorkspaceAnalysis(
   );
 
   if (!response.ok) {
+<<<<<<< HEAD
     if (response.status === 401 || response.status === 404) {
       throw new WorkspaceAuthOrMissingError(
         response.status,
@@ -704,12 +854,22 @@ export async function runWorkspaceAnalysis(
   });
 
   return analyzed;
+=======
+    throw new Error(await parseError(response));
+  }
+
+  return (await response.json()) as AnalysisResponse;
+>>>>>>> upstream/main
 }
 
 export async function updateWorkspaceItem(
   input: UpdateWorkspaceItemInput,
 ): Promise<BriefItem> {
+<<<<<<< HEAD
   if (isMockMode()) {
+=======
+  if (useMockApi) {
+>>>>>>> upstream/main
     const workspaces = readMockWorkspaces();
     const workspaceIndex = workspaces.findIndex(
       (entry) =>
@@ -718,7 +878,11 @@ export async function updateWorkspaceItem(
     );
 
     if (workspaceIndex === -1) {
+<<<<<<< HEAD
       throw new Error("Demo workspace is unavailable in this browser session.");
+=======
+      throw new Error("Mock workspace is unavailable in this browser session.");
+>>>>>>> upstream/main
     }
 
     const workspace = workspaces[workspaceIndex]!;
@@ -739,7 +903,11 @@ export async function updateWorkspaceItem(
     }
 
     const normalizedValue =
+<<<<<<< HEAD
       input.bucket === "confirmed" ? (input.value?.trim() ?? "") : null;
+=======
+      input.bucket === "confirmed" ? input.value?.trim() ?? "" : null;
+>>>>>>> upstream/main
 
     if (input.bucket === "confirmed" && !normalizedValue) {
       throw new Error("Confirmed items require a non-empty value.");
@@ -757,16 +925,20 @@ export async function updateWorkspaceItem(
       version: currentItem.version + 1,
     };
 
+<<<<<<< HEAD
     const now = new Date().toISOString();
     const updatedItems = workspace.items.map((item) =>
       item.id === input.itemId ? updatedItem : item,
     );
 
+=======
+>>>>>>> upstream/main
     const updatedWorkspaces = [...workspaces];
     updatedWorkspaces[workspaceIndex] = {
       ...workspace,
       workspace: {
         ...workspace.workspace,
+<<<<<<< HEAD
         updatedAt: now,
       },
       items: updatedItems,
@@ -792,6 +964,16 @@ export async function updateWorkspaceItem(
       items: updatedItems,
       updatedAt: now,
     });
+=======
+        updatedAt: new Date().toISOString(),
+      },
+      items: workspace.items.map((item) =>
+        item.id === input.itemId ? updatedItem : item,
+      ),
+    };
+
+    writeMockWorkspaces(updatedWorkspaces);
+>>>>>>> upstream/main
 
     return updatedItem;
   }
@@ -823,6 +1005,7 @@ export async function updateWorkspaceItem(
   const body = (await response.json()) as { item: BriefItem };
 
   return body.item;
+<<<<<<< HEAD
 }
 
 export async function fetchWorkspaceExport(
@@ -950,3 +1133,6 @@ export async function submitClarifyAnswers(
 
   return { source: "local_preview", items: updatedItems };
 }
+=======
+}
+>>>>>>> upstream/main

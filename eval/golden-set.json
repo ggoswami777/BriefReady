@@ -144,6 +144,7 @@
         "Payment setup": { "bucket": "missing", "value": null, "quote": null },
         "Definition of done": { "bucket": "missing", "value": null, "quote": null }
       }
+<<<<<<< HEAD
     },
     {
       "id": "photography-studio",
@@ -270,6 +271,8 @@
         "Payment setup": { "bucket": "missing", "value": null, "quote": null },
         "Definition of done": { "bucket": "missing", "value": null, "quote": null }
       }
+=======
+>>>>>>> upstream/main
     }
   ]
 }

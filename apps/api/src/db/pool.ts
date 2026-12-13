@@ -1,8 +1,18 @@
+<<<<<<< HEAD
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
+=======
+import {
+  Pool,
+  type PoolClient,
+  type QueryResultRow,
+} from "pg";
+import { getRuntimeConfig } from "../config";
+>>>>>>> upstream/main
 
 let pool: Pool | undefined;
 
 function getDatabaseUrl(): string {
+<<<<<<< HEAD
   const databaseUrl = process.env.DATABASE_URL_TEST ?? process.env.DATABASE_URL;
 
   if (!databaseUrl) {
@@ -12,6 +22,17 @@ function getDatabaseUrl(): string {
   }
 
   return databaseUrl;
+=======
+  const config = getRuntimeConfig();
+
+  if (!config.databaseUrl) {
+    throw new Error(
+      "DATABASE_URL is required. Add it to the host environment or apps/api/.env.",
+    );
+  }
+
+  return config.databaseUrl;
+>>>>>>> upstream/main
 }
 
 export function getPool(): Pool {
