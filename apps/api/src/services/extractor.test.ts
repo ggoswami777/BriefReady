@@ -44,6 +44,11 @@ describe("analyzeRawText", () => {
     );
 
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
+<<<<<<< HEAD
+    expect(result.degradedMode).toBe(true);
+    expect(result.items.every((item) => item.bucket === "missing")).toBe(true);
+=======
+>>>>>>> upstream/main
   });
 
   it("repairs a hallucinated quote on the first repair retry", async () => {
@@ -188,6 +193,8 @@ describe("analyzeRawText", () => {
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
     expect(fakeClient.requests[0]?.rawText).toBe(rawText);
   });
+<<<<<<< HEAD
+=======
 
   it("preserves Hinglish quote offsets through analyze()", async () => {
   const rawText =
@@ -217,4 +224,5 @@ describe("analyzeRawText", () => {
     );
   expect(timeline?.quoteEnd).toBe(rawText.length - 1);
 });
+>>>>>>> upstream/main
 });

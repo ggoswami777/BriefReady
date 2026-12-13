@@ -40,7 +40,8 @@ type Item = {
 ## Endpoints
 
 ### `POST /api/workspaces`
-Creates a workspace.
+Creates a workspace and runs extraction, quote validation, repair/degradation,
+and deterministic question generation. Creation is rate limited.
 
 Request body:
 ```json
@@ -51,7 +52,8 @@ Request body:
 ```
 
 Responses:
-- `201`: `{ "workspace": Workspace, "editToken": "...", "clientSlug": "..." }`
+- `201`: workspace details, 10 items, deterministic `questions`, `guardrailLog`,
+  `editToken`, and `clientSlug`
 - `400`: invalid or blank `rawText`
 - `429`: rate limit exceeded
 
@@ -60,14 +62,25 @@ Runs extraction, quote validation, repair, degradation, coverage fill, and deter
 Requires `x-edit-token`.
 
 Responses:
-- `200`: `{ "items": Item[], "questions": Question[], "guardrailLog": GuardrailLog }`
+- `200`: `{ "workspace": Workspace, "items": Item[], "questions": Question[], "guardrailLog": GuardrailLog }`
 - `401`: missing or invalid edit token
 - `404`: workspace does not exist
 - `409`: analysis already in progress
 - `429`: analysis rate limit exceeded
 
+### `PATCH /api/workspaces/:id`
+Renames a workspace. Requires `x-edit-token`.
+
+Request body:
+```json
+{ "name": "Shoe store website" }
+```
+
+The name must contain 1–120 characters.
+
 ### `GET /api/workspaces/:id`
-Gets the full freelancer workspace.
+Gets the full freelancer workspace, latest stored guardrail run, and open
+questions.
 Requires `x-edit-token`.
 
 Responses:
@@ -126,11 +139,21 @@ Responses:
 - `401`: missing or invalid edit token
 - `404`: workspace does not exist
 
+Workspaces are automatically deleted 30 days after creation. They can also be
+deleted immediately from the workspace page.
+
 ### `GET /api/workspaces/:id/export?format=text|markdown|whatsapp`
-Exports the workspace. A null item value must render as `To be confirmed`.
-Requires `x-edit-token`.
+Exports the workspace as plain text, Notion Markdown, or WhatsApp-ready text.
+Every null item value renders as `To be confirmed`. The response is
+`text/plain`; requires `x-edit-token`.
 
 ### `GET /api/clarify/:slug`
+<<<<<<< HEAD
+Returns the workspace name and deterministic unresolved questions with neutral
+option guides only. The response omits source quotes/text, audit notes, and edit
+tokens.
+=======
+>>>>>>> upstream/main
 
 Returns only unresolved questions and their neutral option guides for a client clarification link.
 
@@ -157,6 +180,15 @@ Response:
 ```
 
 Responses:
+<<<<<<< HEAD
+- `200`: `{ "submittedAt": "..." }`
+- `400`: invalid answer
+- `404`: invalid clarification link
+
+Answers update only currently open items. Non-empty saved answers use
+`provenance: "client_form"`; null/blank answers (including “Not sure yet”)
+remain unresolved. A snapshot is written for the submission.
+=======
 - `200`: safe unresolved questions
 - `404`: invalid clarification link
 
@@ -200,6 +232,7 @@ Responses:
 - `400`: invalid answer shape or item
 - `404`: invalid clarification link
 - `409`: question was already resolved
+>>>>>>> upstream/main
 
 ### `GET /api/health`
 Returns service status. No authentication required.

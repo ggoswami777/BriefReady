@@ -3,6 +3,6 @@
 Turns vague client project requests into a zero-assumption brief, checklist, and clarification questions.
 
 ## Setup
-1. `npm install`
-2. Copy `.env.example` to `.env`
-3. `npm run dev`
+See [RUN_GUIDE.md](./RUN_GUIDE.md) for prerequisites, environment setup,
+database migration, development commands, feature walkthrough, evaluation, and
+testing status.

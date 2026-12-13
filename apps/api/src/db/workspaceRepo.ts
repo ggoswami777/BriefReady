@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import {
+<<<<<<< HEAD
+=======
   getQuestionTemplate,
+>>>>>>> upstream/main
   ItemSchema,
   STANDARD_DECISIONS,
   type BriefItem,
@@ -10,6 +13,16 @@ import {
 import { query, withTransaction } from "./pool";
 
 export type AuditActor = "system" | "freelancer" | "client";
+<<<<<<< HEAD
+export type GuardrailRun = {
+  attempts: number;
+  quotesRejected: number;
+  itemsRepaired: number;
+  itemsDegraded: number;
+  status: "success" | "degraded" | "failed";
+};
+=======
+>>>>>>> upstream/main
 
 export class VersionConflictError extends Error {
   constructor() {
@@ -43,6 +56,9 @@ export interface WorkspaceWithDetails {
   workspace: WorkspaceRecord;
   items: BriefItem[];
   auditEvents: AuditEventRecord[];
+<<<<<<< HEAD
+  guardrailLog?: GuardrailRun;
+=======
 }
 
 export type ClarifyQuestion = {
@@ -78,6 +94,7 @@ export class InvalidClientAnswerError extends Error {
     super(message);
     this.name = "InvalidClientAnswerError";
   }
+>>>>>>> upstream/main
 }
 
 export interface CreateWorkspaceInput {
@@ -87,6 +104,10 @@ export interface CreateWorkspaceInput {
   clientSlug: string;
   degradedMode?: boolean;
   items: BriefItem[];
+<<<<<<< HEAD
+  guardrailLog?: GuardrailRun;
+=======
+>>>>>>> upstream/main
 }
 
 export interface UpdateWorkspaceItemInput {
@@ -134,6 +155,8 @@ type AuditEventRow = {
   created_at: Date;
 };
 
+<<<<<<< HEAD
+=======
 type ClarifyQuestionRow = {
   item_id: string;
   category: DecisionCategory;
@@ -147,6 +170,7 @@ type ClarifyItemRow = ItemRow & {
   workspace_id: string;
 };
 
+>>>>>>> upstream/main
 function toItem(row: ItemRow): BriefItem {
   return {
     id: row.id,
@@ -259,6 +283,32 @@ async function insertAuditEvent(
   return toAuditEvent(result.rows[0]!);
 }
 
+<<<<<<< HEAD
+async function insertGuardrailRun(
+  client: PoolClient,
+  workspaceId: string,
+  run: GuardrailRun,
+): Promise<void> {
+  await client.query(
+    `
+      INSERT INTO analysis_runs (
+        workspace_id,
+        attempts,
+        quotes_rejected,
+        items_repaired,
+        items_degraded,
+        status
+      )
+      VALUES ($1, $2, $3, $4, $5, $6)
+    `,
+    [
+      workspaceId,
+      run.attempts,
+      run.quotesRejected,
+      run.itemsRepaired,
+      run.itemsDegraded,
+      run.status,
+=======
 function toOptionGuide(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
@@ -364,6 +414,7 @@ async function writeSnapshot(
       JSON.stringify({
         items: itemsResult.rows.map(toItem),
       }),
+>>>>>>> upstream/main
     ],
   );
 }
@@ -468,10 +519,21 @@ export async function createWorkspaceWithItems(
       },
     });
 
+<<<<<<< HEAD
+    if (input.guardrailLog) {
+      await insertGuardrailRun(client, workspace.id, input.guardrailLog);
+    }
+
+=======
+>>>>>>> upstream/main
     return {
       workspace,
       items: insertedItems,
       auditEvents: [createdAuditEvent],
+<<<<<<< HEAD
+      guardrailLog: input.guardrailLog,
+=======
+>>>>>>> upstream/main
     };
   });
 }
@@ -539,14 +601,74 @@ export async function getWorkspaceById(
       [workspaceId],
     );
 
+<<<<<<< HEAD
+    const analysisResult = await client.query<{
+      attempts: number;
+      quotes_rejected: number;
+      items_repaired: number;
+      items_degraded: number;
+      status: GuardrailRun["status"];
+    }>(
+      `
+        SELECT attempts, quotes_rejected, items_repaired, items_degraded, status
+        FROM analysis_runs
+        WHERE workspace_id = $1
+        ORDER BY created_at DESC
+        LIMIT 1
+      `,
+      [workspaceId],
+    );
+    const latestRun = analysisResult.rows[0];
+
+=======
+>>>>>>> upstream/main
     return {
       workspace: toWorkspace(workspaceResult.rows[0]!),
       items: itemsResult.rows.map(toItem),
       auditEvents: auditResult.rows.map(toAuditEvent),
+<<<<<<< HEAD
+      guardrailLog: latestRun
+        ? {
+            attempts: latestRun.attempts,
+            quotesRejected: latestRun.quotes_rejected,
+            itemsRepaired: latestRun.items_repaired,
+            itemsDegraded: latestRun.items_degraded,
+            status: latestRun.status,
+          }
+        : undefined,
+=======
+>>>>>>> upstream/main
     };
   });
 }
 
+<<<<<<< HEAD
+export async function renameWorkspace(
+  workspaceId: string,
+  name: string,
+): Promise<WorkspaceRecord | null> {
+  const result = await query<WorkspaceRow>(
+    `
+      UPDATE workspaces
+      SET name = $2
+      WHERE id = $1
+      RETURNING
+        id,
+        name,
+        raw_text,
+        client_slug,
+        degraded_mode,
+        created_at,
+        updated_at
+    `,
+    [workspaceId, name],
+  );
+
+  return result.rows[0] ? toWorkspace(result.rows[0]) : null;
+}
+
+=======
+>>>>>>> upstream/main
 export async function updateWorkspaceItem(
   input: UpdateWorkspaceItemInput,
 ): Promise<BriefItem> {
@@ -650,6 +772,14 @@ export async function updateWorkspaceItem(
 
     const updatedItem = toItem(updateResult.rows[0]!);
 
+<<<<<<< HEAD
+    await client.query(
+      "UPDATE workspaces SET updated_at = NOW() WHERE id = $1",
+      [input.workspaceId],
+    );
+
+=======
+>>>>>>> upstream/main
     await insertAuditEvent(client, {
       workspaceId: input.workspaceId,
       itemId: input.itemId,
@@ -663,6 +793,8 @@ export async function updateWorkspaceItem(
   });
 }
 
+<<<<<<< HEAD
+=======
 
 export async function getClarifyQuestionsBySlug(
   clientSlug: string,
@@ -997,6 +1129,7 @@ export async function renameWorkspace(
   });
 }
 
+>>>>>>> upstream/main
 export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
   const result = await query(
     `
@@ -1009,6 +1142,20 @@ export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
   return (result.rowCount ?? 0) > 0;
 }
 
+<<<<<<< HEAD
+export async function deleteExpiredWorkspaces(): Promise<number> {
+  const result = await query(
+    `
+      DELETE FROM workspaces
+      WHERE created_at < NOW() - INTERVAL '30 days'
+    `,
+  );
+
+  return result.rowCount ?? 0;
+}
+
+=======
+>>>>>>> upstream/main
 export async function getWorkspaceEditTokenHash(
   workspaceId: string,
 ): Promise<string | null> {
@@ -1028,6 +1175,10 @@ export async function replaceWorkspaceSourceTextItems(
   workspaceId: string,
   items: BriefItem[],
   degradedMode: boolean,
+<<<<<<< HEAD
+  guardrailLog?: GuardrailRun,
+=======
+>>>>>>> upstream/main
 ): Promise<WorkspaceWithDetails | null> {
   assertInitialItems(items);
 
@@ -1124,10 +1275,21 @@ export async function replaceWorkspaceSourceTextItems(
       },
     });
 
+<<<<<<< HEAD
+    if (guardrailLog) {
+      await insertGuardrailRun(client, workspaceId, guardrailLog);
+    }
+
+=======
+>>>>>>> upstream/main
     return {
       workspace: toWorkspace(workspaceResult.rows[0]!),
       items: insertedItems,
       auditEvents: [],
+<<<<<<< HEAD
+      guardrailLog,
+=======
+>>>>>>> upstream/main
     };
   });
 }
