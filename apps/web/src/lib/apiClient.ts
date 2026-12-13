@@ -864,10 +864,12 @@ export async function fetchWorkspaceExport(
 
   return {
     content: formatWorkspaceExport(
-      fallback.workspaceName,
-      fallback.items,
+      {
+        workspaceName: fallback.workspaceName,
+        items: fallback.items,
+        clientClarifyUrl: clarifyUrl,
+      },
       format,
-      clarifyUrl,
     ),
     source: "client",
   };

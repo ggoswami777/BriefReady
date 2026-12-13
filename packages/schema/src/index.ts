@@ -232,21 +232,79 @@ export function getOpenQuestions(items: BriefItem[]): OpenQuestion[] {
     .sort((left, right) => left.priority - right.priority);
 }
 
-export type WorkspaceExportFormat = "text" | "markdown" | "whatsapp";
+export const WORKSPACE_EXPORT_FORMATS = [
+  "text",
+  "markdown",
+  "whatsapp",
+] as const;
+
+export type WorkspaceExportFormat =
+  (typeof WORKSPACE_EXPORT_FORMATS)[number];
+
+export type WorkspaceExportInput = {
+  workspaceName: string;
+  items: readonly BriefItem[];
+  clientClarifyUrl?: string;
+};
+
+type ExportItem = Pick<
+  BriefItem,
+  "category" | "bucket" | "value" | "quote"
+>;
+
+function missingExportItem(
+  category: DecisionCategory,
+): ExportItem {
+  return {
+    category,
+    bucket: "missing",
+    value: null,
+    quote: null,
+  };
+}
+
+function orderedExportItems(
+  items: readonly BriefItem[],
+): ExportItem[] {
+  const itemsByCategory = new Map(
+    items.map((item) => [item.category, item]),
+  );
+
+  return STANDARD_DECISIONS.map(
+    (category) => itemsByCategory.get(category) ?? missingExportItem(category),
+  );
+}
+
+export function isWorkspaceExportFormat(
+  value: unknown,
+): value is WorkspaceExportFormat {
+  return (
+    typeof value === "string" &&
+    WORKSPACE_EXPORT_FORMATS.includes(value as WorkspaceExportFormat)
+  );
+}
 
 export function formatWorkspaceExport(
-  workspaceName: string,
-  items: BriefItem[],
+  input: WorkspaceExportInput,
   format: WorkspaceExportFormat,
-  clientClarifyUrl?: string,
 ): string {
-  const ordered = STANDARD_DECISIONS.map((category) =>
-    items.find((item) => item.category === category),
-  ).filter((item): item is BriefItem => item !== undefined);
+  const workspaceName = input.workspaceName.trim() || "Untitled workspace";
+  const ordered = orderedExportItems(input.items);
   const confirmedCount = ordered.filter(
     (item) => item.bucket === "confirmed",
   ).length;
-  const questions = getOpenQuestions(ordered);
+  const questions = ordered
+    .filter((item) => item.bucket !== "confirmed")
+    .map((item) => {
+      const template = getQuestionTemplate(item.category);
+
+      return {
+        category: item.category,
+        question: template.question,
+        priority: template.priority,
+      };
+    })
+    .sort((left, right) => left.priority - right.priority);
 
   if (format === "markdown") {
     const briefLines = ordered.map(
@@ -305,10 +363,10 @@ export function formatWorkspaceExport(
             ...openQuestions,
           ]
         : ["Everything looks clear and confirmed!"]),
-      ...(clientClarifyUrl
+      ...(input.clientClarifyUrl
         ? [
             "",
-            `You can also answer in 30 seconds here (no login needed): ${clientClarifyUrl}`,
+            `You can also answer in 30 seconds here (no login needed): ${input.clientClarifyUrl}`,
           ]
         : []),
     ].join("\n");

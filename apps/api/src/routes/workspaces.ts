@@ -20,7 +20,7 @@ import {
   BucketSchema,
   formatWorkspaceExport,
   getOpenQuestions,
-  type WorkspaceExportFormat,
+  isWorkspaceExportFormat,
 } from "@briefready/schema";
 export const workspacesRouter = Router();
 const UUID_PATTERN =
@@ -232,9 +232,8 @@ workspacesRouter.get("/:id/export", async (req, res) => {
     return;
   }
 
-  const formats: WorkspaceExportFormat[] = ["text", "markdown", "whatsapp"];
-  const format = formats.find((candidate) => candidate === req.query.format);
-  if (!format) {
+  const format = req.query.format ?? "text";
+  if (!isWorkspaceExportFormat(format)) {
     res.status(400).json({
       error: "format must be text, markdown, or whatsapp.",
     });
@@ -255,10 +254,12 @@ workspacesRouter.get("/:id/export", async (req, res) => {
     `${req.protocol}://${req.get("host")}`;
   const clarifyUrl = `${webOrigin.replace(/\/$/u, "")}/clarify/${workspace.workspace.clientSlug}`;
   const content = formatWorkspaceExport(
-    workspace.workspace.name,
-    workspace.items,
+    {
+      workspaceName: workspace.workspace.name,
+      items: workspace.items,
+      clientClarifyUrl: clarifyUrl,
+    },
     format,
-    clarifyUrl,
   );
   res.type("text/plain").send(content);
 });
