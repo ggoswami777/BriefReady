@@ -10,12 +10,8 @@
     "test": "vitest run src",
     "migrate": "tsx src/db/migrate.ts",
     "llm:samples": "tsx src/llm/runSamplesCli.ts",
-<<<<<<< HEAD
-    "eval:golden": "tsx src/eval/runGoldenSet.ts"
-=======
     "eval:golden": "tsx src/eval/runGoldenSet.ts",
-    "start": "tsx src/index.ts"
->>>>>>> upstream/main
+    "start": "node dist/index.js"
   },
   "keywords": [],
   "author": "",
@@ -25,10 +21,6 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "pg": "^8.23.1",
-<<<<<<< HEAD
-=======
-    "tsx": "^4.23.15",
->>>>>>> upstream/main
     "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
@@ -36,12 +28,9 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
-<<<<<<< HEAD
-    "tsx": "^4.23.15",
-=======
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.2",
->>>>>>> upstream/main
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

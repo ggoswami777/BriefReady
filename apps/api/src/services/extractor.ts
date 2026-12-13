@@ -17,10 +17,8 @@ const MAX_REPAIR_RETRIES = 2;
 
 export type GuardrailLog = {
   attempts: number;
-<<<<<<< HEAD
-=======
+
   quotesChecked: number;
->>>>>>> upstream/main
   quotesRejected: number;
   itemsRepaired: number;
   itemsDegraded: number;
@@ -37,20 +35,16 @@ type ValidatedCandidates =
   | {
       ok: true;
       items: BriefItem[];
-<<<<<<< HEAD
-=======
+
       quotesChecked: number;
->>>>>>> upstream/main
       quotesRejected: number;
     }
   | {
       ok: false;
       issues: ValidationIssue[];
       previousResponse: string;
-<<<<<<< HEAD
-=======
+
       quotesChecked: number;
->>>>>>> upstream/main
       quotesRejected: number;
     };
 
@@ -73,11 +67,6 @@ function createMissingItem(
   };
 }
 
-<<<<<<< HEAD
-export function forceVagueConfirmedItemsToUnclear(
-  item: BriefItem,
-): BriefItem {
-=======
 function createConfirmedItem(
   category: DecisionCategory,
   value: string,
@@ -197,7 +186,6 @@ export function fallbackExtract(rawText: string): BriefItem[] {
 }
 
 export function forceVagueConfirmedItemsToUnclear(item: BriefItem): BriefItem {
->>>>>>> upstream/main
   const vagueWords = [
     "modern",
     "quickly",
@@ -269,13 +257,7 @@ function validateAndGuardCandidates(
     const parsed = ItemSchema.safeParse(candidate);
 
     if (!parsed.success) {
-<<<<<<< HEAD
-      issues.push(
-        ...zodIssuesToValidationIssues(index, parsed.error.issues),
-      );
-=======
       issues.push(...zodIssuesToValidationIssues(index, parsed.error.issues));
->>>>>>> upstream/main
       continue;
     }
 
@@ -303,10 +285,8 @@ function validateAndGuardCandidates(
       ok: false,
       issues,
       previousResponse: serializeForRepair(candidates),
-<<<<<<< HEAD
-=======
+
       quotesChecked: 0,
->>>>>>> upstream/main
       quotesRejected: 0,
     };
   }
@@ -320,11 +300,7 @@ function validateAndGuardCandidates(
   );
 
   const quoteIssues: ValidationIssue[] = [];
-<<<<<<< HEAD
-  let quotesRejected = 0;
 
-  const verifiedItems = guardedItems.map((item, index) => {
-=======
   let quotesChecked = 0;
   let quotesRejected = 0;
 
@@ -333,7 +309,6 @@ function validateAndGuardCandidates(
       quotesChecked += 1;
     }
 
->>>>>>> upstream/main
     const verification = verifySourceQuote(rawText, item);
 
     if (verification.quoteRejected) {
@@ -353,10 +328,8 @@ function validateAndGuardCandidates(
       ok: false,
       issues: quoteIssues,
       previousResponse: serializeForRepair(candidates),
-<<<<<<< HEAD
-=======
+
       quotesChecked,
->>>>>>> upstream/main
       quotesRejected,
     };
   }
@@ -369,10 +342,8 @@ function validateAndGuardCandidates(
         ok: false,
         issues: zodIssuesToValidationIssues(index, parsed.error.issues),
         previousResponse: serializeForRepair(candidates),
-<<<<<<< HEAD
-=======
+
         quotesChecked,
->>>>>>> upstream/main
         quotesRejected,
       };
     }
@@ -381,10 +352,8 @@ function validateAndGuardCandidates(
   return {
     ok: true,
     items: verifiedItems,
-<<<<<<< HEAD
-=======
+
     quotesChecked,
->>>>>>> upstream/main
     quotesRejected,
   };
 }
@@ -404,10 +373,8 @@ function countRepairableItems(
 
 function degradedResult(
   attempts: number,
-<<<<<<< HEAD
-=======
+
   quotesChecked: number,
->>>>>>> upstream/main
   quotesRejected: number,
 ): AnalysisResult {
   return {
@@ -417,10 +384,8 @@ function degradedResult(
     degradedMode: true,
     guardrailLog: {
       attempts,
-<<<<<<< HEAD
-=======
+
       quotesChecked,
->>>>>>> upstream/main
       quotesRejected,
       itemsRepaired: 0,
       itemsDegraded: STANDARD_DECISIONS.length,
@@ -434,9 +399,6 @@ export async function analyzeRawText(
   extractionClient?: LLMClient | null,
 ): Promise<AnalysisResult> {
   if (!extractionClient) {
-<<<<<<< HEAD
-    return degradedResult(0, 0);
-=======
     const fallbackValidation = validateAndGuardCandidates(
       rawText,
       fallbackExtract(rawText),
@@ -462,25 +424,15 @@ export async function analyzeRawText(
         status: "success",
       },
     };
->>>>>>> upstream/main
   }
 
   let repair: RepairContext | undefined;
   let quotesRejected = 0;
-<<<<<<< HEAD
-  const repairedItemIndexes = new Set<number>();
 
-  for (
-    let attempt = 1;
-    attempt <= MAX_REPAIR_RETRIES + 1;
-    attempt += 1
-  ) {
-=======
   let quotesChecked = 0;
   const repairedItemIndexes = new Set<number>();
 
   for (let attempt = 1; attempt <= MAX_REPAIR_RETRIES + 1; attempt += 1) {
->>>>>>> upstream/main
     let candidates: BriefItem[];
 
     try {
@@ -502,18 +454,11 @@ export async function analyzeRawText(
         }
       }
 
-<<<<<<< HEAD
-      return degradedResult(attempt, quotesRejected);
-    }
-
-    const validation = validateAndGuardCandidates(rawText, candidates);
-=======
       return degradedResult(attempt, quotesChecked, quotesRejected);
     }
 
     const validation = validateAndGuardCandidates(rawText, candidates);
     quotesChecked += validation.quotesChecked;
->>>>>>> upstream/main
     quotesRejected += validation.quotesRejected;
 
     if (validation.ok) {
@@ -522,15 +467,10 @@ export async function analyzeRawText(
         degradedMode: false,
         guardrailLog: {
           attempts: attempt,
-<<<<<<< HEAD
-          quotesRejected,
-          itemsRepaired:
-            attempt > 1 ? repairedItemIndexes.size : 0,
-=======
+
           quotesChecked,
           quotesRejected,
           itemsRepaired: attempt > 1 ? repairedItemIndexes.size : 0,
->>>>>>> upstream/main
           itemsDegraded: 0,
           status: "success",
         },
@@ -548,24 +488,10 @@ export async function analyzeRawText(
       continue;
     }
 
-<<<<<<< HEAD
-    return degradedResult(attempt, quotesRejected);
-  }
-
-  return degradedResult(MAX_REPAIR_RETRIES + 1, quotesRejected);
-}
-
-export const analyze = analyzeRawText;
-=======
     return degradedResult(attempt, quotesChecked, quotesRejected);
   }
 
-  return degradedResult(
-    MAX_REPAIR_RETRIES + 1,
-    quotesChecked,
-    quotesRejected,
-  );
+  return degradedResult(MAX_REPAIR_RETRIES + 1, quotesChecked, quotesRejected);
 }
 
 export const analyze = analyzeRawText;
->>>>>>> upstream/main

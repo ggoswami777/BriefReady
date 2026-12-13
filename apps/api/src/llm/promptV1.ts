@@ -134,10 +134,8 @@ export const LlmExtractionResponseSchema = z
   });
 
 export type LlmCandidateItem = z.infer<typeof LlmCandidateItemSchema>;
-<<<<<<< HEAD
-=======
+
 export type LlmExtractionResponse = z.infer<typeof LlmExtractionResponseSchema>;
->>>>>>> upstream/main
 
 export const LLM_EXTRACTION_JSON_SCHEMA = z.toJSONSchema(
   LlmExtractionResponseSchema,
