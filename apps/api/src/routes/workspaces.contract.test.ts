@@ -19,6 +19,7 @@ const repository = vi.hoisted(() => ({
   deleteWorkspace: vi.fn(),
   getWorkspaceById: vi.fn(),
   getWorkspaceEditTokenHash: vi.fn(),
+  getWorkspaceSnapshots: vi.fn(),
   renameWorkspace: vi.fn(),
   replaceWorkspaceSourceTextItems: vi.fn(),
   updateWorkspaceItem: vi.fn(),
@@ -115,6 +116,37 @@ describe("workspace API contract", () => {
 
     expect(response.status).toBe(401);
     expect(response.body.error).toBe("Valid x-edit-token is required.");
+  });
+
+  it("lists snapshot summaries only with a valid freelancer edit token", async () => {
+    repository.getWorkspaceSnapshots.mockResolvedValue([
+      {
+        id: "snapshot-id",
+        versionNo: 1,
+        stage: "ai_audit",
+        label: "Initial AI audit",
+        createdAt: new Date("2026-12-13T00:00:00.000Z"),
+        bucketCounts: { confirmed: 1, unclear: 2, missing: 7 },
+      },
+    ]);
+
+    const unauthorized = await request(app).get(
+      `/api/workspaces/${workspaceId}/snapshots`,
+    );
+    expect(unauthorized.status).toBe(401);
+    expect(repository.getWorkspaceSnapshots).not.toHaveBeenCalled();
+
+    const authorized = await request(app)
+      .get(`/api/workspaces/${workspaceId}/snapshots`)
+      .set("x-edit-token", editToken);
+    expect(authorized.status).toBe(200);
+    expect(authorized.body.snapshots).toEqual([
+      expect.objectContaining({
+        versionNo: 1,
+        stage: "ai_audit",
+        bucketCounts: { confirmed: 1, unclear: 2, missing: 7 },
+      }),
+    ]);
   });
 
   it("rejects a client slug as a freelancer workspace route id", async () => {

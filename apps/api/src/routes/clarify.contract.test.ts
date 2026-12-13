@@ -124,9 +124,6 @@ describe("clarify API contract", () => {
           value: "INR 40,000 to 50,000",
         },
       ],
-      {
-        writeSnapshots: true,
-      },
     );
   });
 

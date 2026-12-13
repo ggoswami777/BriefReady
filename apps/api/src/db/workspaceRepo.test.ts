@@ -12,11 +12,12 @@ config({ path: ".env.test" });
 import {
   createWorkspaceWithItems,
   deleteWorkspace,
+  getWorkspaceSnapshots,
   getWorkspaceById,
   updateWorkspaceItem,
   VersionConflictError,
 } from "./workspaceRepo";
-import { closePool } from "./pool";
+import { closePool, query } from "./pool";
 import { STANDARD_DECISIONS, type BriefItem } from "@briefready/schema";
 
 function createMissingItems(): BriefItem[] {
@@ -149,9 +150,6 @@ describe("workspace repository", () => {
             value: "Not sure yet",
           },
         ],
-        {
-          writeSnapshots: true,
-        },
       );
 
       expect(submission).toEqual({
@@ -192,6 +190,102 @@ describe("workspace repository", () => {
           (question) => question.itemId === timelineQuestion!.itemId,
         ),
       ).toBe(true);
+    } finally {
+      await deleteWorkspace(created.workspace.id);
+    }
+  }, 45_000);
+
+  it("stores immutable, redacted snapshots for analysis, client answers, and freelancer edits", async () => {
+    const clientSlug = `snapshot-slug-${randomUUID()}`;
+    const tokenHash = "snapshot-token-hash";
+    const created = await createWorkspaceWithItems({
+      name: "Snapshot integration test",
+      rawText: "Private client source text.",
+      editTokenHash: tokenHash,
+      clientSlug,
+      items: createMissingItems(),
+      guardrailLog: {
+        attempts: 1,
+        quotesRejected: 0,
+        itemsRepaired: 0,
+        itemsDegraded: 0,
+        status: "success",
+      },
+    });
+
+    try {
+      const initial = await getWorkspaceSnapshots(created.workspace.id);
+      expect(initial).toMatchObject([
+        {
+          versionNo: 1,
+          stage: "ai_audit",
+          label: "Initial AI audit",
+          bucketCounts: { confirmed: 0, unclear: 0, missing: 10 },
+        },
+      ]);
+
+      const budget = created.items.find((item) => item.category === "Budget");
+      expect(budget).toBeDefined();
+
+      await submitClientAnswersBySlug(clientSlug, [
+        { itemId: budget!.id, value: "INR 40,000" },
+      ]);
+      await updateWorkspaceItem({
+        workspaceId: created.workspace.id,
+        itemId: budget!.id,
+        bucket: "confirmed",
+        value: "INR 45,000",
+        expectedVersion: 2,
+        actor: "freelancer",
+        provenance: "freelancer",
+      });
+
+      const snapshots = await getWorkspaceSnapshots(created.workspace.id);
+      expect(snapshots.map((snapshot) => snapshot.versionNo)).toEqual([1, 2, 3]);
+      expect(snapshots.map((snapshot) => snapshot.stage)).toEqual([
+        "ai_audit",
+        "client_form",
+        "freelancer_edit",
+      ]);
+
+      await expect(
+        updateWorkspaceItem({
+          workspaceId: created.workspace.id,
+          itemId: budget!.id,
+          bucket: "confirmed",
+          value: "INR 50,000",
+          expectedVersion: 2,
+          actor: "freelancer",
+          provenance: "freelancer",
+        }),
+      ).rejects.toBeInstanceOf(VersionConflictError);
+      expect(await getWorkspaceSnapshots(created.workspace.id)).toHaveLength(3);
+
+      const storedData = await query<{ data: unknown }>(
+        "SELECT data FROM snapshots WHERE workspace_id = $1 ORDER BY version_no ASC",
+        [created.workspace.id],
+      );
+      const serialized = JSON.stringify(storedData.rows);
+      expect(serialized).not.toContain(tokenHash);
+      expect(serialized).not.toContain(clientSlug);
+      expect(serialized).not.toContain("edit_token");
+      expect(JSON.parse(serialized)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            data: expect.objectContaining({
+              workspaceName: "Snapshot integration test",
+              rawTextSha256: expect.stringMatching(/^[a-f0-9]{64}$/u),
+            }),
+          }),
+        ]),
+      );
+
+      await deleteWorkspace(created.workspace.id);
+      const remaining = await query<{ count: string }>(
+        "SELECT COUNT(*)::text AS count FROM snapshots WHERE workspace_id = $1",
+        [created.workspace.id],
+      );
+      expect(remaining.rows[0]?.count).toBe("0");
     } finally {
       await deleteWorkspace(created.workspace.id);
     }

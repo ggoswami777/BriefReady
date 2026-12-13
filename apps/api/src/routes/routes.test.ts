@@ -206,12 +206,12 @@ describe("workspace and clarification routes", () => {
         value: null,
       });
 
-      const snapshots = await query<{ reason: string }>(
-        "SELECT reason FROM snapshots WHERE workspace_id = $1",
+      const snapshots = await query<{ stage: string }>(
+        "SELECT stage FROM snapshots WHERE workspace_id = $1",
         [created.workspace.id],
       );
-      expect(snapshots.rows.map((row) => row.reason)).toContain(
-        "client_answers_submitted",
+      expect(snapshots.rows.map((row) => row.stage)).toContain(
+        "client_form",
       );
     } finally {
       await server.close();
