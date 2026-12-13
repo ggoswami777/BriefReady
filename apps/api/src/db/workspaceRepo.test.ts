@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { config } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  getClarifyQuestionsBySlug,
+  submitClientAnswersBySlug,
+} from "./workspaceRepo";
 
 config({ path: ".env.test" });
 
@@ -97,6 +101,94 @@ describe("workspace repository", () => {
       expect(
         afterUpdate?.auditEvents.some(
           (event) => event.action === "item_updated",
+        ),
+      ).toBe(true);
+    } finally {
+      await deleteWorkspace(created.workspace.id);
+    }
+  }, 45_000);
+
+  it("persists client-form answers while not sure yet remains unresolved", async () => {
+    const clientSlug = `clarify-${randomUUID()}`;
+
+    const created = await createWorkspaceWithItems({
+      name: "Clarification integration test",
+      rawText: "Build a website.",
+      editTokenHash: "test-hash",
+      clientSlug,
+      items: createMissingItems(),
+    });
+
+    try {
+      const questions = await getClarifyQuestionsBySlug(clientSlug);
+
+      expect(questions).not.toBeNull();
+      expect(questions).toHaveLength(10);
+
+      const budgetQuestion = questions?.find(
+        (question) => question.category === "Budget",
+      );
+
+      const timelineQuestion = questions?.find(
+        (question) => question.category === "Timeline",
+      );
+
+      expect(budgetQuestion).toBeDefined();
+      expect(timelineQuestion).toBeDefined();
+
+      const submission = await submitClientAnswersBySlug(
+        clientSlug,
+        [
+          {
+            itemId: budgetQuestion!.itemId,
+            value: "INR 40,000 to 50,000",
+          },
+          {
+            itemId: timelineQuestion!.itemId,
+            value: "Not sure yet",
+          },
+        ],
+        {
+          writeSnapshots: true,
+        },
+      );
+
+      expect(submission).toEqual({
+        resolvedItemIds: [budgetQuestion!.itemId],
+        unresolvedItemIds: [timelineQuestion!.itemId],
+      });
+
+      const reloaded = await getWorkspaceById(created.workspace.id);
+      const budget = reloaded?.items.find((item) => item.category === "Budget");
+      const timeline = reloaded?.items.find(
+        (item) => item.category === "Timeline",
+      );
+
+      expect(budget?.bucket).toBe("confirmed");
+      expect(budget?.value).toBe("INR 40,000 to 50,000");
+      expect(budget?.provenance).toBe("client_form");
+      expect(budget?.quote).toBeNull();
+      expect(budget?.quoteStart).toBeNull();
+      expect(budget?.quoteEnd).toBeNull();
+      expect(budget?.version).toBe(2);
+
+      expect(timeline?.bucket).toBe("missing");
+      expect(timeline?.value).toBeNull();
+      expect(timeline?.provenance).toBe("source_text");
+      expect(timeline?.version).toBe(1);
+
+      const questionsAfterSubmission =
+        await getClarifyQuestionsBySlug(clientSlug);
+
+      expect(
+        questionsAfterSubmission?.some(
+          (question) => question.itemId === budgetQuestion!.itemId,
+        ),
+      ).toBe(false);
+
+      expect(
+        questionsAfterSubmission?.some(
+          (question) => question.itemId === timelineQuestion!.itemId,
         ),
       ).toBe(true);
     } finally {

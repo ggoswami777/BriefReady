@@ -6,6 +6,7 @@ import express, {
 import { STANDARD_DECISIONS } from "@briefready/schema";
 import { getRuntimeConfig } from "./config";
 import { workspacesRouter } from "./routes/workspaces";
+import { clarifyRouter } from "./routes/clarify";
 
 function createCorsMiddleware(): RequestHandler {
   const { allowedOrigins } = getRuntimeConfig();
@@ -66,7 +67,7 @@ export function createApp() {
       decisionsCount: STANDARD_DECISIONS.length,
     });
   });
-
+  app.use("/api/clarify", clarifyRouter);
   app.use("/api/workspaces", workspacesRouter);
   app.use(apiErrorHandler);
 
