@@ -567,12 +567,12 @@
       "id": "hinglish-tutor",
       "language": "Hinglish",
       "kind": "standard",
-      "rawText": "Mujhe maths tutoring ke liye ek simple website chahiye. Student enquiry form aur online class booking ho. 3 pages: Home, Courses, Contact. Course details hum provide karenge, testimonials baad mein milenge. 10 May 2027 tak chahiye. Budget abhi decide nahi hai. Design blue aur white ho, clean layout ke saath. Domain nahi hai, hosting bhi set karni hogi. Payment UPI se lena hai. Complete tab maanenge jab booking request humein milne lage.",
+      "rawText": "Mujhe maths tutoring ke liye ek website chahiye. Student enquiry form aur online class booking ho. 3 pages: Home, Courses, Contact. Course details hum provide karenge, testimonials baad mein milenge. 10 May 2027 tak chahiye. Budget abhi decide nahi hai. Design blue aur white ho, clean layout ke saath. Domain nahi hai, hosting bhi set karni hogi. Payment UPI se lena hai. Complete tab maanenge jab booking request humein milne lage.",
       "expected": {
         "Project type and goal": {
           "bucket": "confirmed",
           "value": "Website for maths tutoring",
-          "quote": "maths tutoring ke liye ek simple website chahiye"
+          "quote": "maths tutoring ke liye ek website chahiye"
         },
         "Deliverables and page count": {
           "bucket": "confirmed",
