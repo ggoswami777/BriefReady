@@ -7,7 +7,10 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
-    "eval": "npm --prefix apps/api run eval:golden"
+    "test": "npm run test --workspaces --if-present",
+    "test:integration": "npm run test:integration --workspace=api",
+    "eval": "npm --prefix apps/api run eval:ci",
+    "eval:golden": "npm --prefix apps/api run eval:golden"
   },
   "devDependencies": {
     "prettier": "3.9.6",
@@ -17,12 +20,7 @@
   "engines": {
     "node": ">=24"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "npm",
-      "version": ">=10.9.3"
-    }
-  },
+  "packageManager": "npm@10.9.3",
   "workspaces": [
     "apps/*",
     "packages/*"

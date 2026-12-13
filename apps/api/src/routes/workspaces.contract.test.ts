@@ -79,9 +79,7 @@ beforeEach(() => {
   resetRateLimits();
   process.env.ALLOWED_ORIGIN = "https://web.example";
 
-  repository.getWorkspaceEditTokenHash.mockResolvedValue(
-    hashToken(editToken),
-  );
+  repository.getWorkspaceEditTokenHash.mockResolvedValue(hashToken(editToken));
 
   repository.getWorkspaceById.mockResolvedValue({
     workspace: workspaceRecord(),
@@ -113,14 +111,10 @@ describe("workspace API contract", () => {
   });
 
   it("rejects a missing freelancer edit token", async () => {
-    const response = await request(app).get(
-      `/api/workspaces/${workspaceId}`,
-    );
+    const response = await request(app).get(`/api/workspaces/${workspaceId}`);
 
     expect(response.status).toBe(401);
-    expect(response.body.error).toBe(
-      "Valid x-edit-token is required.",
-    );
+    expect(response.body.error).toBe("Valid x-edit-token is required.");
   });
 
   it("rejects a client slug as a freelancer workspace route id", async () => {
@@ -263,15 +257,55 @@ describe("workspace API contract", () => {
       expect(response.status).toBe(201);
     }
 
-    const limitedResponse = await request(app)
-      .post("/api/workspaces")
-      .send({
-        name: "Workspace 6",
-        rawText: "Build a website.",
-      });
+    const limitedResponse = await request(app).post("/api/workspaces").send({
+      name: "Workspace 6",
+      rawText: "Build a website.",
+    });
 
     expect(limitedResponse.status).toBe(429);
     expect(limitedResponse.body.error).toContain("Rate limit exceeded");
     expect(limitedResponse.headers["retry-after"]).toBeDefined();
+  });
+
+  it("creates a workspace with an opaque edit token and runs analysis only with that token", async () => {
+    const created = {
+      workspace: workspaceRecord(),
+      items: missingItems(),
+      auditEvents: [],
+      guardrailLog: {
+        attempts: 1,
+        quotesRejected: 0,
+        itemsRepaired: 0,
+        itemsDegraded: 0,
+        status: "success" as const,
+      },
+    };
+
+    repository.createWorkspaceWithItems.mockResolvedValue(created);
+    repository.replaceWorkspaceSourceTextItems.mockResolvedValue(created);
+
+    const createResponse = await request(app).post("/api/workspaces").send({
+      name: "Contract workspace",
+      rawText: "Build a website for a local business.",
+    });
+
+    expect(createResponse.status).toBe(201);
+    expect(createResponse.body.workspace.id).toBe(workspaceId);
+    expect(createResponse.body.editToken).toEqual(expect.any(String));
+    expect(createResponse.body.editToken).not.toHaveLength(0);
+    expect(createResponse.body.clientSlug).toEqual(expect.any(String));
+
+    const noTokenAnalysis = await request(app).post(
+      `/api/workspaces/${workspaceId}/analyze`,
+    );
+
+    expect(noTokenAnalysis.status).toBe(401);
+
+    const analysisResponse = await request(app)
+      .post(`/api/workspaces/${workspaceId}/analyze`)
+      .set("x-edit-token", editToken);
+
+    expect(analysisResponse.status).toBe(200);
+    expect(repository.replaceWorkspaceSourceTextItems).toHaveBeenCalled();
   });
 });
