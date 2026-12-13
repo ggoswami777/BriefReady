@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import {
   getQuestionTemplate,
@@ -72,6 +72,19 @@ export type ClientAnswerInput = {
 export type ClientAnswerSubmission = {
   resolvedItemIds: string[];
   unresolvedItemIds: string[];
+};
+
+export type SnapshotStage = "ai_audit" | "client_form" | "freelancer_edit";
+
+export type SnapshotBucketCounts = Record<BriefItem["bucket"], number>;
+
+export type WorkspaceSnapshot = {
+  id: string;
+  versionNo: number;
+  stage: SnapshotStage;
+  label: string;
+  createdAt: Date;
+  bucketCounts: SnapshotBucketCounts;
 };
 
 export class ClientAnswerConflictError extends Error {
@@ -155,6 +168,15 @@ type ClarifyQuestionRow = {
 
 type ClarifyItemRow = ItemRow & {
   workspace_id: string;
+};
+
+type SnapshotRow = {
+  id: string;
+  version_no: number;
+  stage: SnapshotStage;
+  label: string;
+  data: unknown;
+  created_at: Date;
 };
 
 function toItem(row: ItemRow): BriefItem {
@@ -359,25 +381,66 @@ async function upsertQuestion(
   );
 }
 
-async function writeSnapshot(
+function snapshotBucketCounts(items: readonly BriefItem[]): SnapshotBucketCounts {
+  return items.reduce<SnapshotBucketCounts>(
+    (counts, item) => {
+      counts[item.bucket] += 1;
+      return counts;
+    },
+    { confirmed: 0, unclear: 0, missing: 0 },
+  );
+}
+
+function snapshotItems(items: readonly BriefItem[]): Array<
+  Pick<
+    BriefItem,
+    | "id"
+    | "category"
+    | "bucket"
+    | "value"
+    | "quote"
+    | "quoteStart"
+    | "quoteEnd"
+    | "provenance"
+    | "degraded"
+    | "version"
+  >
+> {
+  return items.map(
+    ({
+      id,
+      category,
+      bucket,
+      value,
+      quote,
+      quoteStart,
+      quoteEnd,
+      provenance,
+      degraded,
+      version,
+    }) => ({
+      id,
+      category,
+      bucket,
+      value,
+      quote,
+      quoteStart,
+      quoteEnd,
+      provenance,
+      degraded,
+      version,
+    }),
+  );
+}
+
+async function readWorkspaceItems(
   client: PoolClient,
   workspaceId: string,
-  reason: string,
-): Promise<void> {
+): Promise<BriefItem[]> {
   const itemsResult = await client.query<ItemRow>(
     `
-      SELECT
-        id,
-        category,
-        label,
-        bucket,
-        value,
-        quote,
-        quote_start,
-        quote_end,
-        provenance,
-        degraded,
-        version
+      SELECT id, category, label, bucket, value, quote, quote_start, quote_end,
+        provenance, degraded, version
       FROM workspace_items
       WHERE workspace_id = $1
       ORDER BY array_position($2::text[], category)
@@ -385,23 +448,56 @@ async function writeSnapshot(
     [workspaceId, STANDARD_DECISIONS],
   );
 
-  await client.query(
+  return itemsResult.rows.map(toItem);
+}
+
+async function writeSnapshot(
+  client: PoolClient,
+  workspace: WorkspaceRow,
+  items: readonly BriefItem[],
+  stage: SnapshotStage,
+  label: string,
+): Promise<WorkspaceSnapshot> {
+  const versionResult = await client.query<{ version_no: number }>(
     `
-      INSERT INTO snapshots (
-        workspace_id,
-        reason,
-        content
-      )
-      VALUES ($1, $2, $3::jsonb)
+      SELECT COALESCE(MAX(version_no), 0) + 1 AS version_no
+      FROM snapshots
+      WHERE workspace_id = $1
     `,
-    [
-      workspaceId,
-      reason,
-      JSON.stringify({
-        items: itemsResult.rows.map(toItem),
-      }),
-    ],
+    [workspace.id],
   );
+
+  const data = {
+    workspaceName: workspace.name,
+    items: snapshotItems(items),
+    bucketCounts: snapshotBucketCounts(items),
+    rawTextSha256: createHash("sha256").update(workspace.raw_text).digest("hex"),
+  };
+
+  const result = await client.query<SnapshotRow>(
+    `
+      INSERT INTO snapshots (workspace_id, version_no, stage, label, data)
+      VALUES ($1, $2, $3, $4, $5::jsonb)
+      RETURNING id, version_no, stage, label, data, created_at
+    `,
+    [workspace.id, versionResult.rows[0]!.version_no, stage, label, JSON.stringify(data)],
+  );
+  const row = result.rows[0]!;
+  const bucketCounts = (row.data as { bucketCounts?: SnapshotBucketCounts })
+    .bucketCounts ?? snapshotBucketCounts(items);
+
+  console.info(
+    `Snapshot stored workspace=${workspace.id} stage=${row.stage} version=${row.version_no}`,
+  );
+
+  return {
+    id: row.id,
+    versionNo: row.version_no,
+    stage: row.stage,
+    label: row.label,
+    createdAt: row.created_at,
+    bucketCounts,
+  };
 }
 
 export async function createWorkspaceWithItems(
@@ -506,6 +602,13 @@ export async function createWorkspaceWithItems(
 
     if (input.guardrailLog) {
       await insertGuardrailRun(client, workspace.id, input.guardrailLog);
+      await writeSnapshot(
+        client,
+        workspaceResult.rows[0]!,
+        insertedItems,
+        "ai_audit",
+        "Initial AI audit",
+      );
     }
 
     return {
@@ -621,6 +724,20 @@ export async function updateWorkspaceItem(
   input: UpdateWorkspaceItemInput,
 ): Promise<BriefItem> {
   return withTransaction(async (client) => {
+    const workspaceResult = await client.query<WorkspaceRow>(
+      `
+        SELECT id, name, raw_text, client_slug, degraded_mode, created_at, updated_at
+        FROM workspaces
+        WHERE id = $1
+        FOR UPDATE
+      `,
+      [input.workspaceId],
+    );
+
+    if (!workspaceResult.rowCount) {
+      throw new Error("Workspace item not found.");
+    }
+
     const currentResult = await client.query<ItemRow>(
       `
         SELECT
@@ -734,6 +851,14 @@ export async function updateWorkspaceItem(
       afterState: updatedItem,
     });
 
+    await writeSnapshot(
+      client,
+      workspaceResult.rows[0]!,
+      await readWorkspaceItems(client, input.workspaceId),
+      "freelancer_edit",
+      "Freelancer item edit",
+    );
+
     return updatedItem;
   });
 }
@@ -814,16 +939,11 @@ export async function getClarifyQuestionsBySlug(
 export async function submitClientAnswersBySlug(
   clientSlug: string,
   answers: ClientAnswerInput[],
-  options: {
-    writeSnapshots: boolean;
-  },
 ): Promise<ClientAnswerSubmission | null> {
   return withTransaction(async (client) => {
-    const workspaceResult = await client.query<{
-      id: string;
-    }>(
+    const workspaceResult = await client.query<WorkspaceRow>(
       `
-        SELECT id
+        SELECT id, name, raw_text, client_slug, degraded_mode, created_at, updated_at
         FROM workspaces
         WHERE client_slug = $1
         FOR UPDATE
@@ -835,7 +955,8 @@ export async function submitClientAnswersBySlug(
       return null;
     }
 
-    const workspaceId = workspaceResult.rows[0]!.id;
+    const workspace = workspaceResult.rows[0]!;
+    const workspaceId = workspace.id;
     const resolvedItemIds: string[] = [];
     const unresolvedItemIds: string[] = [];
 
@@ -991,9 +1112,13 @@ export async function submitClientAnswersBySlug(
       resolvedItemIds.push(nextItem.id);
     }
 
-    if (options.writeSnapshots) {
-      await writeSnapshot(client, workspaceId, "client_answers_submitted");
-    }
+    await writeSnapshot(
+      client,
+      workspace,
+      await readWorkspaceItems(client, workspaceId),
+      "client_form",
+      "Client form submitted",
+    );
 
     return {
       resolvedItemIds,
@@ -1105,6 +1230,34 @@ export async function getWorkspaceEditTokenHash(
   return result.rows[0]?.edit_token_hash ?? null;
 }
 
+export async function getWorkspaceSnapshots(
+  workspaceId: string,
+): Promise<WorkspaceSnapshot[]> {
+  const result = await query<SnapshotRow>(
+    `
+      SELECT id, version_no, stage, label, data, created_at
+      FROM snapshots
+      WHERE workspace_id = $1
+      ORDER BY version_no ASC
+    `,
+    [workspaceId],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    versionNo: row.version_no,
+    stage: row.stage,
+    label: row.label,
+    createdAt: row.created_at,
+    bucketCounts:
+      (row.data as { bucketCounts?: SnapshotBucketCounts }).bucketCounts ?? {
+        confirmed: 0,
+        unclear: 0,
+        missing: 0,
+      },
+  }));
+}
+
 export async function replaceWorkspaceSourceTextItems(
   workspaceId: string,
   items: BriefItem[],
@@ -1210,6 +1363,14 @@ export async function replaceWorkspaceSourceTextItems(
     if (guardrailLog) {
       await insertGuardrailRun(client, workspaceId, guardrailLog);
     }
+
+    await writeSnapshot(
+      client,
+      workspaceResult.rows[0]!,
+      insertedItems,
+      "ai_audit",
+      "AI re-analysis",
+    );
 
     return {
       workspace: toWorkspace(workspaceResult.rows[0]!),

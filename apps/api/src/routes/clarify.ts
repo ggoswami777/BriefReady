@@ -131,9 +131,6 @@ clarifyRouter.post("/:slug", async (req, res) => {
     const result = await submitClientAnswersBySlug(
       req.params.slug,
       parsedAnswers.answers,
-      {
-        writeSnapshots: process.env.SNAPSHOTS_ENABLED !== "false",
-      },
     );
 
     if (!result) {

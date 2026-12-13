@@ -4,6 +4,7 @@ import {
   deleteWorkspace,
   getWorkspaceById,
   getWorkspaceEditTokenHash,
+  getWorkspaceSnapshots,
   renameWorkspace,
   replaceWorkspaceSourceTextItems,
   updateWorkspaceItem,
@@ -262,6 +263,21 @@ workspacesRouter.get("/:id/export", async (req, res) => {
     format,
   );
   res.type("text/plain").send(content);
+});
+
+workspacesRouter.get("/:id/snapshots", async (req, res) => {
+  const workspaceId = req.params.id;
+  const access = await requireEditToken(
+    workspaceId,
+    req.header("x-edit-token"),
+  );
+  if (access !== "ok") {
+    sendWorkspaceAccessError(access, res);
+    return;
+  }
+
+  const snapshots = await getWorkspaceSnapshots(workspaceId);
+  res.json({ snapshots });
 });
 
 workspacesRouter.patch("/:id/items/:itemId", async (req, res) => {
