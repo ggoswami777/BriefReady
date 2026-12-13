@@ -505,6 +505,71 @@ export async function updateWorkspaceItem(
   });
 }
 
+export async function renameWorkspace(
+  workspaceId: string,
+  name: string,
+): Promise<WorkspaceRecord | null> {
+  return withTransaction(async (client) => {
+    const beforeResult = await client.query<WorkspaceRow>(
+      `
+        SELECT
+          id,
+          name,
+          raw_text,
+          client_slug,
+          degraded_mode,
+          created_at,
+          updated_at
+        FROM workspaces
+        WHERE id = $1
+        FOR UPDATE
+      `,
+      [workspaceId],
+    );
+
+    if (!beforeResult.rowCount) {
+      return null;
+    }
+
+    const beforeWorkspace = toWorkspace(beforeResult.rows[0]!);
+
+    const updateResult = await client.query<WorkspaceRow>(
+      `
+        UPDATE workspaces
+        SET
+          name = $2,
+          updated_at = NOW()
+        WHERE id = $1
+        RETURNING
+          id,
+          name,
+          raw_text,
+          client_slug,
+          degraded_mode,
+          created_at,
+          updated_at
+      `,
+      [workspaceId, name],
+    );
+
+    const workspace = toWorkspace(updateResult.rows[0]!);
+
+    await insertAuditEvent(client, {
+      workspaceId,
+      actor: "freelancer",
+      action: "workspace_renamed",
+      beforeState: {
+        name: beforeWorkspace.name,
+      },
+      afterState: {
+        name: workspace.name,
+      },
+    });
+
+    return workspace;
+  });
+}
+
 export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
   const result = await query(
     `

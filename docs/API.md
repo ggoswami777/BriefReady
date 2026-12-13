@@ -64,6 +64,7 @@ Responses:
 - `401`: missing or invalid edit token
 - `404`: workspace does not exist
 - `409`: analysis already in progress
+- `429`: analysis rate limit exceeded
 
 ### `GET /api/workspaces/:id`
 Gets the full freelancer workspace.
@@ -96,12 +97,34 @@ Responses:
 
 Freelancer edits have `provenance: "freelancer"` and no source quote.
 
-### `DELETE /api/workspaces/:id`
-Deletes the workspace and all dependent data.
-Requires `x-edit-token`.
+### `PATCH /api/workspaces/:id`
+
+Renames a freelancer workspace. Requires `x-edit-token`.
+
+Request body:
+
+```json
+{
+  "name": "Shoe store website"
+}
+```
 
 Responses:
-- `204`, `401`, or `404`.
+
+- `200`: `{ "workspace": Workspace }`
+- `400`: invalid workspace name
+- `401`: missing or invalid edit token
+- `404`: workspace does not exist
+
+### `DELETE /api/workspaces/:id`
+
+Deletes a workspace and all dependent records. Requires `x-edit-token`.
+
+Responses:
+
+- `204`: workspace deleted
+- `401`: missing or invalid edit token
+- `404`: workspace does not exist
 
 ### `GET /api/workspaces/:id/export?format=text|markdown|whatsapp`
 Exports the workspace. A null item value must render as `To be confirmed`.
