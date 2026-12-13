@@ -169,6 +169,16 @@ Responses:
 - `401`: missing or invalid edit token
 - `404`: workspace does not exist
 
+### `GET /api/workspaces/:id/snapshots`
+
+Lists immutable versioned snapshot summaries for a workspace in ascending `versionNo` order. Requires `x-edit-token`.
+
+Responses:
+
+- `200`: `{ "snapshots": [{ "id": "uuid", "workspaceId": "uuid", "versionNo": 1, "stage": "ai_audit" | "client_form" | "freelancer_edit", "label": "Initial AI audit", "bucketCounts": { "confirmed": 0, "unclear": 0, "missing": 10 }, "createdAt": "iso-timestamp" }] }`
+- `401`: missing or invalid edit token
+- `404`: workspace does not exist
+
 Workspaces are automatically deleted 30 days after creation. They can also be
 deleted immediately from the workspace page.
 
