@@ -131,30 +131,75 @@ Exports the workspace. A null item value must render as `To be confirmed`.
 Requires `x-edit-token`.
 
 ### `GET /api/clarify/:slug`
-Returns unresolved client questions and neutral option guides only.
-It must never return source text, audit items, freelancer notes, or edit tokens.
 
-### `POST /api/clarify/:slug`
-Saves client answers.
+Returns only unresolved questions and their neutral option guides for a client clarification link.
 
-Request body:
+It never returns source text, workspace metadata, audit events, source quotes, freelancer notes, edit tokens, or client slug metadata.
+
+Response:
+
 ```json
 {
-  "answers": [
+  "questions": [
     {
-      "itemId": "item-id",
-      "value": "We will provide product photos next week"
+      "itemId": "uuid",
+      "category": "Budget",
+      "label": "Budget",
+      "question": "What budget range are you comfortable with?",
+      "priority": 6,
+      "optionGuide": [
+        "A range helps the freelancer recommend a suitable scope.",
+        "You may choose 'Not sure yet' if you need an estimate first."
+      ]
     }
   ]
 }
 ```
 
 Responses:
-- `200`: `{ "items": Item[] }`
-- `400`: invalid answer
+- `200`: safe unresolved questions
 - `404`: invalid clarification link
 
-Saved answers use `provenance: "client_form"`. “Not sure yet” remains unresolved.
+### `POST /api/clarify/:slug`
+
+Saves between one and ten client answers.
+
+Request body:
+
+```json
+{
+  "answers": [
+    {
+      "itemId": "uuid",
+      "value": "INR 40,000 to 50,000"
+    }
+  ]
+}
+```
+
+A substantive answer promotes the matching item to:
+- `bucket: "confirmed"`
+- `provenance: "client_form"`
+- `quote: null`
+- `quoteStart: null`
+- `quoteEnd: null`
+
+`Not sure yet` remains unresolved and does not alter the item’s bucket, value, provenance, quote, or version.
+
+Response:
+
+```json
+{
+  "resolvedItemIds": ["uuid"],
+  "unresolvedItemIds": []
+}
+```
+
+Responses:
+- `200`: answers saved
+- `400`: invalid answer shape or item
+- `404`: invalid clarification link
+- `409`: question was already resolved
 
 ### `GET /api/health`
 Returns service status. No authentication required.
