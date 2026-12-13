@@ -12,7 +12,7 @@
     "migrate": "tsx src/db/migrate.ts",
     "llm:samples": "tsx src/llm/runSamplesCli.ts",
     "eval:ci": "tsx src/eval/runCiEval.ts",
-    "eval:golden": "tsx src/eval/runGoldenSet.ts",
+    "eval:golden": "tsx src/eval/runCiEval.ts --live",
     "start": "node dist/index.js"
   },
   "keywords": [],
