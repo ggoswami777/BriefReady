@@ -4,10 +4,7 @@ import {
   type BriefItem,
   type DecisionCategory,
 } from "@briefready/schema";
-import {
-  LLMResponseError,
-  LLMValidationError,
-} from "../llm/client";
+import { LLMResponseError, LLMValidationError } from "../llm/client";
 import { FakeLLMClient } from "../llm/fakeClient";
 import { buildExtractionUserPrompt } from "../llm/promptV1";
 import { analyzeRawText } from "./extractor";
@@ -39,16 +36,9 @@ function itemsWith(
 
 describe("analyzeRawText", () => {
   it("always returns all ten standard decisions", async () => {
-    const result = await analyzeRawText(
-      "Build a simple website.",
-    );
+    const result = await analyzeRawText("Build a simple website.");
 
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
-<<<<<<< HEAD
-    expect(result.degradedMode).toBe(true);
-    expect(result.items.every((item) => item.bucket === "missing")).toBe(true);
-=======
->>>>>>> upstream/main
   });
 
   it("repairs a hallucinated quote on the first repair retry", async () => {
@@ -81,9 +71,7 @@ describe("analyzeRawText", () => {
       },
     ]);
 
-    const budget = result.items.find(
-      (item) => item.category === "Budget",
-    );
+    const budget = result.items.find((item) => item.category === "Budget");
 
     expect(budget?.quote).toBe("The budget is INR 50,000");
     expect(budget?.quoteStart).toBe(0);
@@ -105,10 +93,7 @@ describe("analyzeRawText", () => {
       missingItems(),
     ]);
 
-    const result = await analyzeRawText(
-      "Build a website.",
-      fakeClient,
-    );
+    const result = await analyzeRawText("Build a website.", fakeClient);
 
     expect(result.degradedMode).toBe(false);
     expect(result.guardrailLog.attempts).toBe(2);
@@ -144,9 +129,7 @@ describe("analyzeRawText", () => {
 
     expect(result.degradedMode).toBe(true);
     expect(result.guardrailLog.attempts).toBe(3);
-    expect(result.guardrailLog.itemsDegraded).toBe(
-      STANDARD_DECISIONS.length,
-    );
+    expect(result.guardrailLog.itemsDegraded).toBe(STANDARD_DECISIONS.length);
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
 
     for (const item of result.items) {
@@ -162,10 +145,7 @@ describe("analyzeRawText", () => {
       new LLMResponseError("LLM request timed out after 12000ms."),
     ]);
 
-    const result = await analyzeRawText(
-      "Build a website.",
-      fakeClient,
-    );
+    const result = await analyzeRawText("Build a website.", fakeClient);
 
     expect(result.degradedMode).toBe(true);
     expect(result.guardrailLog.attempts).toBe(1);
@@ -193,36 +173,29 @@ describe("analyzeRawText", () => {
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
     expect(fakeClient.requests[0]?.rawText).toBe(rawText);
   });
-<<<<<<< HEAD
-=======
 
   it("preserves Hinglish quote offsets through analyze()", async () => {
-  const rawText =
-    "Mere salon ke liye website chahiye. 20 January 2027 tak launch karna hai.";
+    const rawText =
+      "Mere salon ke liye website chahiye. 20 January 2027 tak launch karna hai.";
 
-  const fakeClient = new FakeLLMClient([
-    itemsWith("Timeline", {
-      bucket: "confirmed",
-      value: "20 January 2027",
-      quote: "20 January 2027 tak launch karna hai",
-    }),
-  ]);
+    const fakeClient = new FakeLLMClient([
+      itemsWith("Timeline", {
+        bucket: "confirmed",
+        value: "20 January 2027",
+        quote: "20 January 2027 tak launch karna hai",
+      }),
+    ]);
 
-  const result = await analyzeRawText(rawText, fakeClient);
+    const result = await analyzeRawText(rawText, fakeClient);
 
-  const timeline = result.items.find(
-    (item) => item.category === "Timeline",
-  );
+    const timeline = result.items.find((item) => item.category === "Timeline");
 
-  expect(result.degradedMode).toBe(false);
-  expect(timeline?.bucket).toBe("confirmed");
-  expect(timeline?.quote).toBe(
-    "20 January 2027 tak launch karna hai",
-  );
+    expect(result.degradedMode).toBe(false);
+    expect(timeline?.bucket).toBe("confirmed");
+    expect(timeline?.quote).toBe("20 January 2027 tak launch karna hai");
     expect(timeline?.quoteStart).toBe(
       rawText.indexOf("20 January 2027 tak launch karna hai"),
     );
-  expect(timeline?.quoteEnd).toBe(rawText.length - 1);
-});
->>>>>>> upstream/main
+    expect(timeline?.quoteEnd).toBe(rawText.length - 1);
+  });
 });

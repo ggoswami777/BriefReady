@@ -5,7 +5,7 @@ import {
   type BriefItem,
   type Bucket,
 } from "@briefready/schema";
-<<<<<<< HEAD
+
 import {
   Check,
   CheckSquare,
@@ -21,27 +21,20 @@ import {
 type BriefPanelProps = {
   items: BriefItem[];
   loading?: boolean;
-=======
-
-type BriefPanelProps = {
-  items: BriefItem[];
->>>>>>> upstream/main
   savingItemId: string | null;
   onSave: (
     item: BriefItem,
     bucket: Bucket,
     value: string | null,
   ) => Promise<void>;
-<<<<<<< HEAD
+
   onOpenExport?: () => void;
-=======
->>>>>>> upstream/main
 };
 
 type EditorState = {
   bucket: Bucket;
   value: string;
-<<<<<<< HEAD
+
   validationError: string | null;
 };
 
@@ -49,13 +42,11 @@ const BUCKET_BADGE: Record<Bucket, string> = {
   confirmed: "border-emerald-500/35 bg-emerald-500/15 tone-emerald",
   unclear: "border-amber-500/35 bg-amber-500/15 tone-amber",
   missing: "border-slate-500/35 bg-slate-500/15 text-[var(--text-muted)]",
-=======
->>>>>>> upstream/main
 };
 
 export function BriefPanel({
   items,
-<<<<<<< HEAD
+
   loading = false,
   savingItemId,
   onSave,
@@ -65,13 +56,6 @@ export function BriefPanel({
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
-=======
-  savingItemId,
-  onSave,
-}: BriefPanelProps) {
-  const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [editor, setEditor] = useState<EditorState | null>(null);
->>>>>>> upstream/main
 
   const orderedItems = STANDARD_DECISIONS.map((category) =>
     items.find((item) => item.category === category),
@@ -81,7 +65,6 @@ export function BriefPanel({
     (item) =>
       item.bucket === "confirmed" &&
       (item.category === "Deliverables and page count" ||
-<<<<<<< HEAD
         item.category === "Key features" ||
         item.category === "Project type and goal"),
   );
@@ -90,20 +73,13 @@ export function BriefPanel({
     (item) => checkedIds[item.id],
   ).length;
 
-=======
-        item.category === "Key features"),
-  );
-
->>>>>>> upstream/main
   function beginEditing(item: BriefItem) {
     setEditingItemId(item.id);
     setEditor({
       bucket: item.bucket,
       value: item.value ?? "",
-<<<<<<< HEAD
+
       validationError: null,
-=======
->>>>>>> upstream/main
     });
   }
 
@@ -117,7 +93,6 @@ export function BriefPanel({
       return;
     }
 
-<<<<<<< HEAD
     const trimmed = editor.value.trim();
     if (editor.bucket === "confirmed" && !trimmed) {
       setEditor({
@@ -128,16 +103,10 @@ export function BriefPanel({
     }
 
     const value = editor.bucket === "confirmed" ? trimmed : null;
-=======
-    const value =
-      editor.bucket === "confirmed" ? editor.value.trim() : null;
-
->>>>>>> upstream/main
     await onSave(item, editor.bucket, value);
     cancelEditing();
   }
 
-<<<<<<< HEAD
   async function copyQuickBrief() {
     const lines = orderedItems.map(
       (item) => `${item.category}: ${renderItemValue(item)}`,
@@ -363,8 +332,8 @@ export function BriefPanel({
 
         {deliverableItems.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-muted)] p-3 text-xs text-[var(--text-muted)]">
-            Confirm deliverables, project goal, or key features to populate
-            your editable checklist.
+            Confirm deliverables, project goal, or key features to populate your
+            editable checklist.
           </div>
         ) : (
           <ul className="space-y-1.5">
@@ -401,134 +370,9 @@ export function BriefPanel({
                 </li>
               );
             })}
-=======
-  return (
-    <section className="panel brief-panel">
-      <div className="panel-title-row">
-        <h2>Brief & Checklist</h2>
-        <button
-          type="button"
-          onClick={async () => {
-            const lines = orderedItems.map(
-              (item) =>
-                `${item.category}: ${renderItemValue(item)}`,
-            );
-
-            await navigator.clipboard.writeText(lines.join("\n"));
-          }}
-        >
-          Copy Brief
-        </button>
-      </div>
-
-      <div className="brief-fields">
-        {orderedItems.map((item) => {
-          const editing = editingItemId === item.id;
-          const saving = savingItemId === item.id;
-
-          return (
-            <article className="brief-field" key={item.id}>
-              <strong>{item.category}</strong>
-
-              {editing && editor ? (
-                <div className="brief-editor">
-                  <select
-                    value={editor.bucket}
-                    onChange={(event) =>
-                      setEditor({
-                        ...editor,
-                        bucket: event.target.value as Bucket,
-                      })
-                    }
-                  >
-                    <option value="confirmed">Confirmed</option>
-                    <option value="unclear">Unclear</option>
-                    <option value="missing">Missing</option>
-                  </select>
-
-                  <input
-                    type="text"
-                    value={editor.value}
-                    disabled={editor.bucket !== "confirmed"}
-                    placeholder="Confirmed value"
-                    onChange={(event) =>
-                      setEditor({
-                        ...editor,
-                        value: event.target.value,
-                      })
-                    }
-                  />
-
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void saveItem(item)}
-                  >
-                    {saving ? "Saving" : "Save"}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={cancelEditing}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <div className="brief-readonly">
-                  <p
-                    className={
-                      item.value === null
-                        ? "brief-unresolved"
-                        : "brief-value"
-                    }
-                  >
-                    {renderItemValue(item)}
-                  </p>
-
-                  <span className={`badge badge-${item.bucket}`}>
-                    {item.bucket}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => beginEditing(item)}
-                  >
-                    Edit
-                  </button>
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-      <section className="checklist">
-        <h3>Deliverables Checklist</h3>
-
-        {deliverableItems.length === 0 ? (
-          <p className="state state-empty">
-            Confirm deliverables or key features to create checklist entries.
-          </p>
-        ) : (
-          <ul>
-            {deliverableItems.map((item) => (
-              <li key={item.id}>
-                <label>
-                  <input type="checkbox" />
-                  {item.value}
-                </label>
-              </li>
-            ))}
->>>>>>> upstream/main
           </ul>
         )}
       </section>
     </section>
   );
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> upstream/main

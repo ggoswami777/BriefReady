@@ -21,8 +21,15 @@ node --version
 npm --version
 ```
 
-The project expects npm 10.9.3. If the commands say they are not recognized,
-close and reopen PowerShell after installing Node.js.
+Use Node.js 24 or newer and npm 10.9.3 or newer. This computer previously
+reported Node 22.14.0 and npm 10.9.2, which are older than this project
+requires. After installing Node 24, if npm is still older than 10.9.3, run:
+
+```powershell
+npm install --global npm@10.9.3
+```
+
+Close and reopen PowerShell, then check the versions again.
 
 ### 2. Get a Groq API key
 
@@ -61,14 +68,14 @@ notepad apps\api\.env
 Replace `C:\path\to\BriefReady` with the actual folder location on your
 computer. The copy command creates the settings file only if it does not
 already exist, so it will not overwrite settings you already have. In Notepad,
-fill in `LLM_API_KEY` with the Groq key and
-`DATABASE_URL` with the PostgreSQL connection string. Keep the other settings
-as shown:
+fill in `GROQ_API_KEY` with the Groq key and `DATABASE_URL` with the PostgreSQL
+connection string. Keep the other settings as shown. Leave `LLM_API_KEY` blank
+unless you are using it as the older fallback key name:
 
 ```env
 PORT=4000
-LLM_PROVIDER=
-LLM_API_KEY=paste-your-private-groq-key-here
+GROQ_API_KEY=paste-your-private-groq-key-here
+LLM_API_KEY=
 DATABASE_URL=paste-your-private-postgres-connection-string-here
 ALLOWED_ORIGIN=http://localhost:5173
 ```
@@ -101,7 +108,7 @@ cd C:\path\to\BriefReady
 npm --prefix apps\api run dev
 ```
 
-It should say `API listening on http://localhost:4000`.
+It should say `API listening on port 4000.`.
 
 In the second window, start the frontend:
 
@@ -137,14 +144,20 @@ the screen; it does not save real API-backed workspaces.
   PowerShell.
 - **Database connection error:** check that `DATABASE_URL` is correct and the
   database is online. The API cannot save workspaces without PostgreSQL.
-- **Groq key error or all fields say “To be confirmed”:** check that
-  `LLM_API_KEY` was saved correctly in `apps\api\.env`, then restart the
-  backend. Without a key, the app safely leaves decisions unconfirmed.
+- **The backend says `GROQ_API_KEY or LLM_API_KEY is required`:** add a valid
+  key to `GROQ_API_KEY` in `apps\api\.env`, save, and restart the backend.
+- **Groq returns an error or analysis times out:** check the key and your
+  current model limits in the Groq Console. Once the API is running, failed
+  analysis is safely degraded to “To be confirmed.”
 - **Frontend cannot reach the API:** check that both PowerShell windows are
   still running and that `ALLOWED_ORIGIN` matches the frontend address.
 - **Groq says you reached a limit:** wait for the account limit to reset or
   check the limits page in the Groq Console. Usage limits depend on the
   account and model.
+
+This version of BriefReady is configured for Groq's API. Gemini also has a
+limited free tier, but it uses a different API request format; changing
+`LLM_BASE_URL` alone will not switch this project to Gemini.
 
 ## Using the app
 
@@ -197,5 +210,6 @@ replace unavailable measurements with estimates.
   own phones. Record only observed behavior in
   [docs/USER_TESTING.md](./docs/USER_TESTING.md); do not invent participant
   counts, quotes, or findings.
-- Without an LLM API key, the API reports a degraded run and leaves all
-  decisions unresolved. Report which mode was used.
+- The API checks that both a PostgreSQL connection and an LLM key are present
+  before starting. During a running session, an LLM request failure degrades
+  that analysis to unresolved decisions.

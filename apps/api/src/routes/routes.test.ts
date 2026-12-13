@@ -2,10 +2,7 @@ import { randomUUID } from "node:crypto";
 import { config } from "dotenv";
 import express from "express";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  STANDARD_DECISIONS,
-  type BriefItem,
-} from "@briefready/schema";
+import { STANDARD_DECISIONS, type BriefItem } from "@briefready/schema";
 import {
   createWorkspaceWithItems,
   deleteWorkspace,
@@ -143,7 +140,8 @@ describe("workspace and clarification routes", () => {
 
   it("returns only open questions and saves client answers without source leakage", async () => {
     const token = `private-edit-token-${randomUUID()}`;
-    const rawText = "Secret client text that must not be sent to the client form.";
+    const rawText =
+      "Secret client text that must not be sent to the client form.";
     const created = await createWorkspaceWithItems({
       name: "Clarification route test",
       rawText,
@@ -189,7 +187,10 @@ describe("workspace and clarification routes", () => {
         },
       );
       expect(submitted.status).toBe(200);
-      expect(await submitted.json()).toHaveProperty("submittedAt");
+      expect(await submitted.json()).toEqual({
+        resolvedItemIds: [projectType.id],
+        unresolvedItemIds: [budget.id],
+      });
 
       const saved = await getWorkspaceById(created.workspace.id);
       expect(
@@ -200,16 +201,17 @@ describe("workspace and clarification routes", () => {
         provenance: "client_form",
         quote: null,
       });
-      expect(
-        saved?.items.find((item) => item.id === budget.id),
-      ).toMatchObject({ bucket: "missing", value: null });
+      expect(saved?.items.find((item) => item.id === budget.id)).toMatchObject({
+        bucket: "missing",
+        value: null,
+      });
 
       const snapshots = await query<{ reason: string }>(
         "SELECT reason FROM snapshots WHERE workspace_id = $1",
         [created.workspace.id],
       );
       expect(snapshots.rows.map((row) => row.reason)).toContain(
-        "client_submit",
+        "client_answers_submitted",
       );
     } finally {
       await server.close();
