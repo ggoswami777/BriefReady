@@ -3,16 +3,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  ItemSchema,
   STANDARD_DECISIONS,
   type DecisionCategory,
+  type BriefItem,
 } from "@briefready/schema";
 import type { LLMClient } from "../llm/client";
 import {
   createConfiguredExtractionClient,
   GroqExtractionClient,
 } from "../llm/groqClient";
-import { forceVagueConfirmedItemsToUnclear } from "../services/extractor";
+import { analyzeRawText } from "../services/extractor";
 import { verifySourceQuote } from "../services/quoteVerifier";
 
 const ExpectedItemSchema = z.object({
@@ -57,19 +57,53 @@ async function readGoldenSet() {
   );
 
   const raw = await readFile(filePath, "utf8");
-  return GoldenSetSchema.parse(JSON.parse(raw));
+  const goldenSet = GoldenSetSchema.parse(JSON.parse(raw));
+  const englishCount = goldenSet.cases.filter(
+    (goldenCase) =>
+      goldenCase.kind === "standard" && goldenCase.language === "English",
+  ).length;
+  const hinglishCount = goldenSet.cases.filter(
+    (goldenCase) =>
+      goldenCase.kind === "standard" && goldenCase.language === "Hinglish",
+  ).length;
+  const adversarialCount = goldenSet.cases.filter(
+    (goldenCase) => goldenCase.kind === "adversarial",
+  ).length;
+
+  if (
+    goldenSet.cases.length !== 15 ||
+    englishCount !== 6 ||
+    hinglishCount !== 6 ||
+    adversarialCount !== 3
+  ) {
+    throw new Error(
+      "Round 2 golden set must contain 6 English, 6 Hinglish, and 3 adversarial cases.",
+    );
+  }
+
+  return goldenSet;
 }
 
 async function evaluateCase(
   goldenCase: GoldenCase,
   client: LLMClient,
 ) {
-  const rawItems = await client.extract(goldenCase.rawText);
+  let initialItems: BriefItem[] = [];
+  const capturingClient: LLMClient = {
+    async extract(input) {
+      const candidates = await client.extract(input);
+      if (typeof input === "string" || !input.repair) {
+        initialItems = candidates;
+      }
+      return candidates;
+    },
+  };
+  const analysis = await analyzeRawText(goldenCase.rawText, capturingClient);
 
   let quoteChecksBeforeRepair = 0;
   let rejectedQuotesBeforeRepair = 0;
 
-  for (const item of rawItems) {
+  for (const item of initialItems) {
     if (
       item.provenance === "source_text" &&
       item.bucket !== "missing"
@@ -82,22 +116,8 @@ async function evaluateCase(
     }
   }
 
-  const finalItems = rawItems.map((item) => {
-    const classificationSafeItem =
-      forceVagueConfirmedItemsToUnclear(item);
-
-    return verifySourceQuote(
-      goldenCase.rawText,
-      classificationSafeItem,
-    ).item;
-  });
-
-  for (const item of finalItems) {
-    ItemSchema.parse(item);
-  }
-
   const finalByCategory = new Map(
-    finalItems.map((item) => [item.category, item]),
+    analysis.items.map((item) => [item.category, item]),
   );
 
   let bucketMatches = 0;
@@ -165,6 +185,10 @@ async function evaluateCase(
       rejectedQuotesBeforeRepair,
       quoteChecksAfterRepair,
       rejectedQuotesAfterRepair,
+      attempts: analysis.guardrailLog.attempts,
+      itemsRepaired: analysis.guardrailLog.itemsRepaired,
+      itemsDegraded: analysis.guardrailLog.itemsDegraded,
+      status: analysis.guardrailLog.status,
     },
   };
 }
@@ -277,6 +301,9 @@ async function run(): Promise<void> {
   console.log(
     JSON.stringify(
       {
+        evaluatedAt: new Date().toISOString(),
+        provider: "Groq",
+        model: process.env.LLM_MODEL ?? "openai/gpt-oss-20b",
         goldenSetVersion: goldenSet.version,
         casesAttempted: goldenSet.cases.length,
         casesCompleted: successfulResults.length,

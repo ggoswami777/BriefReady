@@ -44,6 +44,8 @@ describe("analyzeRawText", () => {
     );
 
     expect(result.items).toHaveLength(STANDARD_DECISIONS.length);
+    expect(result.degradedMode).toBe(true);
+    expect(result.items.every((item) => item.bucket === "missing")).toBe(true);
   });
 
   it("repairs a hallucinated quote on the first repair retry", async () => {

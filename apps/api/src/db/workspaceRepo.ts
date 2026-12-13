@@ -9,6 +9,13 @@ import {
 import { query, withTransaction } from "./pool";
 
 export type AuditActor = "system" | "freelancer" | "client";
+export type GuardrailRun = {
+  attempts: number;
+  quotesRejected: number;
+  itemsRepaired: number;
+  itemsDegraded: number;
+  status: "success" | "degraded" | "failed";
+};
 
 export class VersionConflictError extends Error {
   constructor() {
@@ -42,6 +49,7 @@ export interface WorkspaceWithDetails {
   workspace: WorkspaceRecord;
   items: BriefItem[];
   auditEvents: AuditEventRecord[];
+  guardrailLog?: GuardrailRun;
 }
 
 export interface CreateWorkspaceInput {
@@ -51,6 +59,7 @@ export interface CreateWorkspaceInput {
   clientSlug: string;
   degradedMode?: boolean;
   items: BriefItem[];
+  guardrailLog?: GuardrailRun;
 }
 
 export interface UpdateWorkspaceItemInput {
@@ -210,6 +219,34 @@ async function insertAuditEvent(
   return toAuditEvent(result.rows[0]!);
 }
 
+async function insertGuardrailRun(
+  client: PoolClient,
+  workspaceId: string,
+  run: GuardrailRun,
+): Promise<void> {
+  await client.query(
+    `
+      INSERT INTO analysis_runs (
+        workspace_id,
+        attempts,
+        quotes_rejected,
+        items_repaired,
+        items_degraded,
+        status
+      )
+      VALUES ($1, $2, $3, $4, $5, $6)
+    `,
+    [
+      workspaceId,
+      run.attempts,
+      run.quotesRejected,
+      run.itemsRepaired,
+      run.itemsDegraded,
+      run.status,
+    ],
+  );
+}
+
 export async function createWorkspaceWithItems(
   input: CreateWorkspaceInput,
 ): Promise<WorkspaceWithDetails> {
@@ -310,10 +347,15 @@ export async function createWorkspaceWithItems(
       },
     });
 
+    if (input.guardrailLog) {
+      await insertGuardrailRun(client, workspace.id, input.guardrailLog);
+    }
+
     return {
       workspace,
       items: insertedItems,
       auditEvents: [createdAuditEvent],
+      guardrailLog: input.guardrailLog,
     };
   });
 }
@@ -381,12 +423,63 @@ export async function getWorkspaceById(
       [workspaceId],
     );
 
+    const analysisResult = await client.query<{
+      attempts: number;
+      quotes_rejected: number;
+      items_repaired: number;
+      items_degraded: number;
+      status: GuardrailRun["status"];
+    }>(
+      `
+        SELECT attempts, quotes_rejected, items_repaired, items_degraded, status
+        FROM analysis_runs
+        WHERE workspace_id = $1
+        ORDER BY created_at DESC
+        LIMIT 1
+      `,
+      [workspaceId],
+    );
+    const latestRun = analysisResult.rows[0];
+
     return {
       workspace: toWorkspace(workspaceResult.rows[0]!),
       items: itemsResult.rows.map(toItem),
       auditEvents: auditResult.rows.map(toAuditEvent),
+      guardrailLog: latestRun
+        ? {
+            attempts: latestRun.attempts,
+            quotesRejected: latestRun.quotes_rejected,
+            itemsRepaired: latestRun.items_repaired,
+            itemsDegraded: latestRun.items_degraded,
+            status: latestRun.status,
+          }
+        : undefined,
     };
   });
+}
+
+export async function renameWorkspace(
+  workspaceId: string,
+  name: string,
+): Promise<WorkspaceRecord | null> {
+  const result = await query<WorkspaceRow>(
+    `
+      UPDATE workspaces
+      SET name = $2
+      WHERE id = $1
+      RETURNING
+        id,
+        name,
+        raw_text,
+        client_slug,
+        degraded_mode,
+        created_at,
+        updated_at
+    `,
+    [workspaceId, name],
+  );
+
+  return result.rows[0] ? toWorkspace(result.rows[0]) : null;
 }
 
 export async function updateWorkspaceItem(
@@ -492,6 +585,11 @@ export async function updateWorkspaceItem(
 
     const updatedItem = toItem(updateResult.rows[0]!);
 
+    await client.query(
+      "UPDATE workspaces SET updated_at = NOW() WHERE id = $1",
+      [input.workspaceId],
+    );
+
     await insertAuditEvent(client, {
       workspaceId: input.workspaceId,
       itemId: input.itemId,
@@ -517,6 +615,17 @@ export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
   return (result.rowCount ?? 0) > 0;
 }
 
+export async function deleteExpiredWorkspaces(): Promise<number> {
+  const result = await query(
+    `
+      DELETE FROM workspaces
+      WHERE created_at < NOW() - INTERVAL '30 days'
+    `,
+  );
+
+  return result.rowCount ?? 0;
+}
+
 export async function getWorkspaceEditTokenHash(
   workspaceId: string,
 ): Promise<string | null> {
@@ -536,6 +645,7 @@ export async function replaceWorkspaceSourceTextItems(
   workspaceId: string,
   items: BriefItem[],
   degradedMode: boolean,
+  guardrailLog?: GuardrailRun,
 ): Promise<WorkspaceWithDetails | null> {
   assertInitialItems(items);
 
@@ -632,10 +742,15 @@ export async function replaceWorkspaceSourceTextItems(
       },
     });
 
+    if (guardrailLog) {
+      await insertGuardrailRun(client, workspaceId, guardrailLog);
+    }
+
     return {
       workspace: toWorkspace(workspaceResult.rows[0]!),
       items: insertedItems,
       auditEvents: [],
+      guardrailLog,
     };
   });
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ItemSchema, renderItemValue } from "./index";
+import {
+  formatWorkspaceExport,
+  getOpenQuestions,
+  ItemSchema,
+  renderItemValue,
+  STANDARD_DECISIONS,
+} from "./index";
 
 const baseItem = {
   id: "item-1",
@@ -114,5 +120,56 @@ describe("ItemSchema", () => {
       provenance: "freelancer",
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("formatWorkspaceExport", () => {
+  const missingItems = STANDARD_DECISIONS.map((category, index) => ({
+    id: `item-${index}`,
+    category,
+    label: category,
+    bucket: "missing" as const,
+    value: null,
+    quote: null,
+    quoteStart: null,
+    quoteEnd: null,
+    provenance: "source_text" as const,
+    degraded: false,
+    version: 1,
+  }));
+
+  it("renders unresolved values as To be confirmed in each export format", () => {
+    for (const format of ["text", "markdown", "whatsapp"] as const) {
+      expect(
+        formatWorkspaceExport("Sample", missingItems, format),
+      ).toContain("To be confirmed");
+    }
+  });
+
+  it("orders questions by the fixed template priority", () => {
+    const markdown = formatWorkspaceExport(
+      "Sample",
+      [...missingItems].reverse(),
+      "markdown",
+    );
+
+    expect(markdown.indexOf("What are you trying to achieve")).toBeLessThan(
+      markdown.indexOf("What pages or deliverables do you need"),
+    );
+  });
+
+  it("only generates open questions and sorts them by schema priority", () => {
+    const items = missingItems.map((item) =>
+      item.category === "Budget"
+        ? { ...item, bucket: "confirmed" as const, value: "INR 50,000" }
+        : item,
+    );
+    const questions = getOpenQuestions(items);
+
+    expect(questions).toHaveLength(STANDARD_DECISIONS.length - 1);
+    expect(questions[0]?.category).toBe("Project type and goal");
+    expect(questions.some((question) => question.category === "Budget")).toBe(
+      false,
+    );
   });
 });
