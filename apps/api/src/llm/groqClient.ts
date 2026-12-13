@@ -4,6 +4,7 @@ import {
   type BriefItem,
   type DecisionCategory,
 } from "@briefready/schema";
+import { getRuntimeConfig } from "../config";
 import {
   LLMConfigurationError,
   LLMResponseError,
@@ -21,9 +22,7 @@ import {
 } from "./promptV2";
 
 const DEFAULT_MODEL = "openai/gpt-oss-20b";
-const DEFAULT_BASE_URL =
-  "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_TIMEOUT_MS = 12_000;
+const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 type GroqResponse = {
   choices?: Array<{
@@ -79,9 +78,7 @@ function validateCandidates(value: unknown): LlmCandidateItem[] {
   return parsed.data.items;
 }
 
-function toBriefItems(
-  candidates: LlmCandidateItem[],
-): BriefItem[] {
+function toBriefItems(candidates: LlmCandidateItem[]): BriefItem[] {
   return candidates.map((candidate) => ({
     id: randomUUID(),
     category: candidate.category,
@@ -113,12 +110,10 @@ export class GroqExtractionClient implements LLMClient {
     this.baseUrl =
       options?.baseUrl ?? process.env.LLM_BASE_URL ?? DEFAULT_BASE_URL;
     this.model = options?.model ?? process.env.LLM_MODEL ?? DEFAULT_MODEL;
-    this.timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.timeoutMs = options?.timeoutMs ?? getRuntimeConfig().llmTimeoutMs;
   }
 
-  async extract(
-    input: string | LLMExtractionRequest,
-  ): Promise<BriefItem[]> {
+  async extract(input: string | LLMExtractionRequest): Promise<BriefItem[]> {
     const request: LLMExtractionRequest =
       typeof input === "string" ? { rawText: input } : input;
 
@@ -183,9 +178,7 @@ export class GroqExtractionClient implements LLMClient {
     const content = body?.choices?.[0]?.message?.content;
 
     if (!content) {
-      throw new LLMResponseError(
-        "LLM response did not include content.",
-      );
+      throw new LLMResponseError("LLM response did not include content.");
     }
 
     let parsed: unknown;
