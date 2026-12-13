@@ -141,21 +141,39 @@ describe("formatWorkspaceExport", () => {
   it("renders unresolved values as To be confirmed in each export format", () => {
     for (const format of ["text", "markdown", "whatsapp"] as const) {
       expect(
-        formatWorkspaceExport("Sample", missingItems, format),
+        formatWorkspaceExport(
+          { workspaceName: "Sample", items: missingItems },
+          format,
+        ),
       ).toContain("To be confirmed");
     }
   });
 
   it("orders questions by the fixed template priority", () => {
     const markdown = formatWorkspaceExport(
-      "Sample",
-      [...missingItems].reverse(),
+      {
+        workspaceName: "Sample",
+        items: [...missingItems].reverse(),
+      },
       "markdown",
     );
 
     expect(markdown.indexOf("What are you trying to achieve")).toBeLessThan(
       markdown.indexOf("What pages or deliverables do you need"),
     );
+  });
+
+  it("renders every standard decision even when an input item is absent", () => {
+    const text = formatWorkspaceExport(
+      {
+        workspaceName: "Partial workspace",
+        items: missingItems.slice(0, 1),
+      },
+      "text",
+    );
+
+    expect(text).toContain("Budget: To be confirmed [MISSING]");
+    expect(text).toContain("Definition of done: To be confirmed [MISSING]");
   });
 
   it("only generates open questions and sorts them by schema priority", () => {

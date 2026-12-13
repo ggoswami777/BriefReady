@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { describe, beforeEach, expect, it, vi } from "vitest";
 import request from "supertest";
+import {
+  formatWorkspaceExport,
+  STANDARD_DECISIONS,
+  type BriefItem,
+} from "@briefready/schema";
 import { hashToken } from "../services/tokens";
 import { resetRateLimits } from "../services/rateLimit";
 
@@ -53,9 +58,26 @@ function workspaceRecord() {
   };
 }
 
+function missingItems(): BriefItem[] {
+  return STANDARD_DECISIONS.map((category, index) => ({
+    id: `export-item-${index}`,
+    category,
+    label: category,
+    bucket: "missing",
+    value: null,
+    quote: null,
+    quoteStart: null,
+    quoteEnd: null,
+    provenance: "source_text",
+    degraded: false,
+    version: 1,
+  }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   resetRateLimits();
+  process.env.ALLOWED_ORIGIN = "https://web.example";
 
   repository.getWorkspaceEditTokenHash.mockResolvedValue(
     hashToken(editToken),
@@ -180,6 +202,44 @@ describe("workspace API contract", () => {
 
     expect(response.status).toBe(204);
     expect(repository.deleteWorkspace).toHaveBeenCalledWith(workspaceId);
+  });
+
+  it("returns byte-identical shared formatter output for an authorized export", async () => {
+    const details = {
+      workspace: workspaceRecord(),
+      items: missingItems(),
+      auditEvents: [],
+    };
+    repository.getWorkspaceById.mockResolvedValue(details);
+
+    const response = await request(app)
+      .get(`/api/workspaces/${workspaceId}/export?format=whatsapp`)
+      .set("x-edit-token", editToken);
+
+    expect(response.status).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/plain");
+    expect(response.text).toBe(
+      formatWorkspaceExport(
+        {
+          workspaceName: details.workspace.name,
+          items: details.items,
+          clientClarifyUrl: `https://web.example/clarify/${clientSlug}`,
+        },
+        "whatsapp",
+      ),
+    );
+    expect(response.text).toContain("To be confirmed");
+  });
+
+  it("rejects an unsupported export format", async () => {
+    const response = await request(app)
+      .get(`/api/workspaces/${workspaceId}/export?format=pdf`)
+      .set("x-edit-token", editToken);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "format must be text, markdown, or whatsapp.",
+    );
   });
 
   it("limits repeated workspace creation requests", async () => {

@@ -122,6 +122,24 @@ Responses:
 
 Freelancer edits have `provenance: "freelancer"` and no source quote.
 
+### `GET /api/workspaces/:id/export?format=text|markdown|whatsapp`
+
+Exports the workspace using the formatter in `@briefready/schema`, which is
+also used by the web export modal. Requires `x-edit-token`.
+
+- `text`: plain text brief
+- `markdown`: Notion-compatible Markdown brief and checklist
+- `whatsapp`: WhatsApp-ready client summary
+
+Every null value renders as `To be confirmed`.
+
+Responses:
+
+- `200`: `text/plain; charset=utf-8`
+- `400`: unsupported format
+- `401`: missing or invalid edit token
+- `404`: workspace does not exist
+
 ### `PATCH /api/workspaces/:id`
 
 Renames a freelancer workspace. Requires `x-edit-token`.
